@@ -6,7 +6,8 @@ payments at the customer's counter: amount, method, a photo of the receipt from 
 GPS point where it happened. It keeps working with no signal, and syncs when the phone is back
 online. The manager gets the day's collections by method, the worst debtors, and an audit trail.
 
-- Live: https://tahsil.vercel.app (app) · /demo (four-step walkthrough) · /status (the nine sections)
+- Live: https://tahsil-nine.vercel.app (app) · /demo (four-step walkthrough) · /status (the nine sections)
+- Staging: https://tahsil-staging.vercel.app on its own database
 - API docs: /docs
 - Sign in for a look: rep code `R-1042`, manager code `M-1000`
 

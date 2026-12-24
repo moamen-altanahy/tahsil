@@ -41,7 +41,9 @@
     "url": "/demo"
   },
   "staging": {
-    "status": "pending",
-    "reason": "the staging deployment is created at the deploy window; this row turns verified once its health route answers on its own database"
+    "status": "verified",
+    "value": "a staging deployment of its own on its own Postgres (ep-wild-night, not the production host), running the staging branch with the same seeded book",
+    "url": "https://tahsil-staging.vercel.app",
+    "evidence": "https://tahsil-staging.vercel.app/api/health"
   }
 }

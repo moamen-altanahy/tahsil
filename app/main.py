@@ -5,6 +5,7 @@ Every number the app shows comes from these routes. Nothing is typed into the pa
 from __future__ import annotations
 
 import os
+from pathlib import Path
 import uuid
 from datetime import datetime, timezone
 
@@ -89,6 +90,16 @@ def service_worker():
     # The worker must not be cached, or a phone keeps an old one forever.
     return Response(SERVICE_WORKER, media_type="application/javascript",
                     headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/icon-{size}.png")
+def icon_png(size: str):
+    """The icons a phone wants: Android asks for a PNG, and iOS ignores an SVG touch icon."""
+    path = Path(__file__).parent / "static" / ("icon-%s.png" % size)
+    if size not in ("192", "512") or not path.exists():
+        raise HTTPException(status_code=404, detail="no such icon")
+    return Response(path.read_bytes(), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/icon.svg")

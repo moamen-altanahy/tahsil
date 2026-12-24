@@ -14,7 +14,7 @@ permissions:
   issues: write
 
 env:
-  APP_URL: https://tahsil.vercel.app
+  APP_URL: https://tahsil-nine.vercel.app
   HEALTH_PATH: /api/health
   ERRORS_PATH: /api/errors/summary
   ERROR_LIMIT: "20"
