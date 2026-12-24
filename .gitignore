@@ -1,0 +1,15 @@
+*.db
+*.pyc
+.env
+.env*
+.pytest_cache/
+.venv
+.vercel
+__pycache__/
+coverage.json
+drill.json
+e2e.log
+integration.log
+junit.xml
+load-results.json
+tahsil.db

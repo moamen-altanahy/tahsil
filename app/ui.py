@@ -1,0 +1,662 @@
+"""The app the rep holds: one HTML file, a manifest and a service worker.
+
+It is a single page because a phone on a bad connection should download one document, and it keeps
+working with the network off: the last route it fetched is cached, and every payment or visit it
+records goes into a queue on the device until the server confirms it.
+"""
+from __future__ import annotations
+
+PAGE = r"""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d6b4f">
+<title>Tahsil - تحصيل</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon.svg">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  :root{
+    --ink:#10231c; --muted:#5d6f68; --line:#dbe5e0; --bg:#f6f8f7; --card:#fff;
+    --brand:#0d6b4f; --brand-soft:#e6f2ed; --warn:#a8641a; --bad:#a32626; --good:#1c7a4d;
+    --radius:14px;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0; background:var(--bg); color:var(--ink);
+    font-family:"Segoe UI",Tahoma,"Noto Naskh Arabic",system-ui,sans-serif; font-size:16px}
+  body{padding-bottom:84px}
+  header{position:sticky; top:0; z-index:20; background:var(--brand); color:#fff;
+    padding:14px 16px; display:flex; align-items:center; justify-content:space-between; gap:8px}
+  header h1{font-size:18px; margin:0; font-weight:700; letter-spacing:.2px}
+  header .sub{font-size:12px; opacity:.85}
+  header button{background:rgba(255,255,255,.16); color:#fff; border:0; border-radius:10px;
+    padding:8px 10px; font-size:13px; font-family:inherit}
+  main{padding:14px; max-width:640px; margin:0 auto}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:14px; margin-bottom:12px}
+  .card h2{font-size:15px; margin:0 0 10px}
+  .muted{color:var(--muted); font-size:13px}
+  .row{display:flex; align-items:center; justify-content:space-between; gap:10px}
+  .btn{display:inline-flex; align-items:center; justify-content:center; gap:6px; border:0;
+    background:var(--brand); color:#fff; padding:12px 16px; border-radius:12px; font-size:15px;
+    font-family:inherit; font-weight:600; min-height:46px; width:100%}
+  .btn.secondary{background:var(--brand-soft); color:var(--brand)}
+  .btn.ghost{background:transparent; color:var(--muted); border:1px solid var(--line)}
+  .btn:disabled{opacity:.5}
+  .customer{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
+    padding:12px 14px; margin-bottom:10px; display:flex; flex-direction:column; gap:6px}
+  .customer .top{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+  .customer .name{font-weight:700; font-size:16px}
+  .customer .amount{font-weight:700; color:var(--bad); white-space:nowrap}
+  .chip{font-size:12px; padding:3px 8px; border-radius:999px; background:var(--brand-soft); color:var(--brand)}
+  .chip.late{background:#fdecec; color:var(--bad)}
+  .chip.warn{background:#fdf3e5; color:var(--warn)}
+  .stat{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .stat div{background:var(--bg); border-radius:12px; padding:10px}
+  .stat b{display:block; font-size:18px; margin-top:2px}
+  label{display:block; font-size:13px; color:var(--muted); margin:10px 0 4px}
+  input,select,textarea{width:100%; padding:12px; border:1px solid var(--line); border-radius:12px;
+    font-size:16px; font-family:inherit; background:#fff; color:var(--ink)}
+  textarea{min-height:64px}
+  nav{position:fixed; inset-inline:0; bottom:0; background:#fff; border-top:1px solid var(--line);
+    display:flex; padding:6px 4px calc(6px + env(safe-area-inset-bottom)); z-index:30}
+  nav button{flex:1; background:none; border:0; font-family:inherit; font-size:12px; color:var(--muted);
+    display:flex; flex-direction:column; align-items:center; gap:3px; padding:8px 2px; min-height:52px}
+  nav button[aria-current="true"]{color:var(--brand); font-weight:700}
+  nav .ico{font-size:18px; line-height:1}
+  .banner{border-radius:12px; padding:10px 12px; font-size:13px; margin-bottom:10px}
+  .banner.offline{background:#fdf3e5; color:var(--warn)}
+  .banner.ok{background:var(--brand-soft); color:var(--brand)}
+  .banner.bad{background:#fdecec; color:var(--bad)}
+  .hidden{display:none !important}
+  .invoice{border:1px solid var(--line); border-radius:12px; padding:10px; margin-bottom:8px}
+  .invoice .meta{font-size:12px; color:var(--muted)}
+  .photo{max-width:100%; border-radius:10px; margin-top:8px}
+  .queue-item{font-size:13px; padding:8px 0; border-bottom:1px dashed var(--line)}
+  .queue-item:last-child{border-bottom:0}
+  footer{text-align:center; color:var(--muted); font-size:12px; padding:8px 0 4px}
+  a{color:var(--brand)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Tahsil · تحصيل</h1>
+    <div class="sub" id="whoami">تطبيق التحصيل الميداني</div>
+  </div>
+  <button id="syncBtn" onclick="syncNow()" title="مزامنة">مزامنة <span id="queueBadge">0</span></button>
+</header>
+
+<main>
+  <div id="banner" class="banner hidden"></div>
+
+  <!-- sign in -->
+  <section id="view-login" class="hidden">
+    <div class="card">
+      <h2>تسجيل الدخول</h2>
+      <p class="muted">أدخل كود المندوب الذي أعطاه لك المدير. يعمل التطبيق بعدها بدون إنترنت.</p>
+      <label for="code">كود المندوب</label>
+      <input id="code" inputmode="text" autocomplete="username" placeholder="R-1042">
+      <div style="height:12px"></div>
+      <button class="btn" onclick="signIn()">دخول</button>
+      <p class="muted" style="margin-top:10px">للتجربة: <b>R-1042</b> مندوب، و<b>M-1000</b> مدير.</p>
+    </div>
+  </section>
+
+  <!-- route -->
+  <section id="view-route" class="hidden">
+    <div class="card">
+      <div class="row">
+        <h2 style="margin:0">خط سير اليوم</h2>
+        <span class="muted" id="routeStamp"></span>
+      </div>
+      <div class="stat" style="margin-top:10px">
+        <div><span class="muted">عملاء مستحقون</span><b id="statCount">-</b></div>
+        <div><span class="muted">إجمالي المستحق</span><b id="statTotal">-</b></div>
+      </div>
+    </div>
+    <div id="routeList"></div>
+  </section>
+
+  <!-- customer -->
+  <section id="view-customer" class="hidden">
+    <button class="btn ghost" onclick="go('route')">→ رجوع للخط</button>
+    <div class="card" id="customerCard"></div>
+    <div class="card">
+      <h2>تسجيل تحصيل</h2>
+      <label for="invoice">الفاتورة</label>
+      <select id="invoice"></select>
+      <label for="amount">المبلغ</label>
+      <input id="amount" inputmode="decimal" placeholder="0.00">
+      <label for="method">طريقة الدفع</label>
+      <select id="method">
+        <option value="cash">نقدي</option>
+        <option value="cheque">شيك</option>
+        <option value="transfer">تحويل</option>
+        <option value="wallet">محفظة إلكترونية</option>
+      </select>
+      <label for="note">ملاحظة</label>
+      <textarea id="note" placeholder="اختياري"></textarea>
+      <label for="photo">صورة الإيصال (اختياري)</label>
+      <input id="photo" type="file" accept="image/*" capture="environment" onchange="attachPhoto(this)">
+      <div id="photoWrap"></div>
+      <p class="muted" id="geoNote" style="margin-top:8px"></p>
+      <div style="height:10px"></div>
+      <button class="btn" onclick="recordPayment()">تسجيل الدفعة</button>
+    </div>
+    <div class="card">
+      <h2>زيارة بدون دفع</h2>
+      <select id="outcome">
+        <option value="promised">وعد بالدفع</option>
+        <option value="refused">رفض</option>
+        <option value="not_home">غير موجود</option>
+        <option value="closed">مغلق</option>
+      </select>
+      <div style="height:8px"></div>
+      <button class="btn secondary" onclick="recordVisit()">تسجيل الزيارة</button>
+    </div>
+    <div class="card" id="historyCard"></div>
+  </section>
+
+  <!-- queue -->
+  <section id="view-queue" class="hidden">
+    <div class="card">
+      <h2>ما ينتظر المزامنة</h2>
+      <p class="muted">كل ما سجلته على الجهاز ولم يؤكده الخادم بعد. يبقى هنا حتى يوصل الإنترنت، ولا يضيع بإغلاق التطبيق.</p>
+      <div id="queueList"></div>
+      <div style="height:10px"></div>
+      <button class="btn" onclick="syncNow()">مزامنة الآن</button>
+    </div>
+  </section>
+
+  <!-- summary -->
+  <section id="view-summary" class="hidden">
+    <div class="card">
+      <h2>ملخص المدير</h2>
+      <div class="stat">
+        <div><span class="muted">محصّل اليوم</span><b id="sumToday">-</b></div>
+        <div><span class="muted">عدد الدفعات</span><b id="sumCount">-</b></div>
+        <div><span class="muted">إجمالي المستحق</span><b id="sumOutstanding">-</b></div>
+        <div><span class="muted">فواتير مفتوحة</span><b id="sumOpen">-</b></div>
+      </div>
+      <p class="muted" id="sumMethods" style="margin-top:10px"></p>
+    </div>
+    <div class="card"><h2>أعلى المديونيات</h2><div id="sumWorst"></div></div>
+    <div class="card"><h2>المحصّلون</h2><div id="sumReps"></div></div>
+  </section>
+
+  <footer>Tahsil · <span id="version">v1.0</span> · <a href="/status">صفحة الحالة</a></footer>
+</main>
+
+<nav>
+  <button data-view="route" onclick="go('route')"><span class="ico">☰</span>الخط</button>
+  <button data-view="queue" onclick="go('queue')"><span class="ico">⇅</span>المزامنة</button>
+  <button data-view="summary" onclick="go('summary')"><span class="ico">◔</span>الملخص</button>
+</nav>
+
+<script>
+const API = {
+  token: '/api/auth/token', route: '/api/route', customer: id => '/api/customers/' + id,
+  payment: '/api/payments', visit: '/api/visits', summary: '/api/summary',
+  receipt: uuid => '/api/receipt/' + uuid
+};
+const state = { token: localStorage.getItem('tahsil.token') || '', rep: JSON.parse(localStorage.getItem('tahsil.rep') || 'null'),
+  customer: null, photo: null, route: null, geo: null, view: 'route' };
+let db = null;
+
+/* ---------- local storage for the queue and the last data the phone saw ---------- */
+function openDb() {
+  return new Promise((resolve, reject) => {
+    if (db) return resolve(db);
+    const req = indexedDB.open('tahsil', 1);
+    req.onupgradeneeded = () => {
+      const d = req.result;
+      if (!d.objectStoreNames.contains('queue')) d.createObjectStore('queue', { keyPath: 'client_uuid' });
+      if (!d.objectStoreNames.contains('cache')) d.createObjectStore('cache');
+    };
+    req.onsuccess = () => { db = req.result; resolve(db); };
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbPut(store, value, key) {
+  const d = await openDb();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbAll(store) {
+  const d = await openDb();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, 'readonly');
+    const rq = tx.objectStore(store).getAll();
+    rq.onsuccess = () => res(rq.result || []); rq.onerror = () => rej(rq.error);
+  });
+}
+async function idbDel(store, key) {
+  const d = await openDb();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error);
+  });
+}
+async function idbGet(store, key) {
+  const d = await openDb();
+  return new Promise((res, rej) => {
+    const tx = d.transaction(store, 'readonly');
+    const rq = tx.objectStore(store).get(key);
+    rq.onsuccess = () => res(rq.result || null); rq.onerror = () => rej(rq.error);
+  });
+}
+
+/* ---------- small helpers ---------- */
+const el = id => document.getElementById(id);
+const money = n => Number(n || 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+function banner(text, kind) {
+  const b = el('banner');
+  b.textContent = text; b.className = 'banner ' + (kind || 'ok');
+  if (!text) b.classList.add('hidden');
+}
+function go(view) {
+  state.view = view;
+  ['login', 'route', 'customer', 'queue', 'summary'].forEach(v => {
+    const node = el('view-' + v); if (node) node.classList.toggle('hidden', v !== view);
+  });
+  document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-current', String(b.dataset.view === view)));
+  if (view === 'route') loadRoute();
+  if (view === 'queue') renderQueue();
+  if (view === 'summary') loadSummary();
+}
+
+/* ---------- auth ---------- */
+async function signIn() {
+  const code = el('code').value.trim();
+  if (!code) return;
+  try {
+    const r = await fetch(API.token, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code }) });
+    if (!r.ok) { banner('الكود غير معروف أو موقوف', 'bad'); return; }
+    const data = await r.json();
+    state.token = data.token; state.rep = data.rep;
+    localStorage.setItem('tahsil.token', state.token);
+    localStorage.setItem('tahsil.rep', JSON.stringify(state.rep));
+    el('whoami').textContent = data.rep.name + ' · ' + (data.rep.role === 'manager' ? 'مدير' : 'مندوب');
+    banner('');
+    go('route');
+  } catch (e) { banner('لا يوجد اتصال: لا يمكن تسجيل الدخول أول مرة بدون إنترنت', 'offline'); }
+}
+
+async function api(path, options = {}) {
+  const headers = Object.assign({}, options.headers || {}, { 'X-Rep-Token': state.token });
+  if (options.body) headers['Content-Type'] = 'application/json';
+  const r = await fetch(path, Object.assign({}, options, { headers }));
+  if (r.status === 401) { banner('انتهت الجلسة، سجّل الدخول مرة أخرى', 'bad'); go('login'); throw new Error('unauthorized'); }
+  return r;
+}
+
+/* ---------- the route ---------- */
+async function loadRoute() {
+  try {
+    const r = await api(API.route);
+    const data = await r.json();
+    state.route = data;
+    await idbPut('cache', data, 'route');
+    renderRoute(data, false);
+  } catch (e) {
+    const cached = await idbGet('cache', 'route');
+    if (cached) { renderRoute(cached, true); banner('بدون اتصال: تعرض آخر خط تم تنزيله', 'offline'); }
+    else banner('لا يوجد اتصال ولا نسخة محفوظة بعد', 'bad');
+  }
+}
+
+function renderRoute(data, fromCache) {
+  el('statCount').textContent = data.count;
+  el('statTotal').textContent = money(data.outstanding);
+  el('routeStamp').textContent = (fromCache ? 'محفوظ · ' : '') + data.today;
+  const list = el('routeList');
+  if (!data.customers.length) { list.innerHTML = '<div class="card muted">لا توجد مديونيات اليوم.</div>'; return; }
+  list.innerHTML = data.customers.map(c => {
+    const chip = c.days_overdue > 0
+      ? '<span class="chip ' + (c.days_overdue > 60 ? 'late' : 'warn') + '">متأخر ' + c.days_overdue + ' يوم</span>'
+      : '<span class="chip">غير مستحق بعد</span>';
+    return '<div class="customer" onclick="openCustomer(\'' + c.customer.id + '\')">'
+      + '<div class="top"><span class="name">' + escapeHtml(c.customer.name) + '</span>'
+      + '<span class="amount">' + money(c.outstanding) + '</span></div>'
+      + '<div class="row"><span class="muted">' + (c.customer.area || '') + ' · ' + c.invoices + ' فاتورة</span>' + chip + '</div>'
+      + '</div>';
+  }).join('');
+}
+
+function escapeHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+}
+
+/* ---------- one customer ---------- */
+async function openCustomer(id) {
+  state.customer = id; state.photo = null;
+  el('photoWrap').innerHTML = '';
+  go('customer');
+  let data = null;
+  try {
+    const r = await api(API.customer(id));
+    data = await r.json();
+    await idbPut('cache', data, 'customer:' + id);
+  } catch (e) {
+    data = await idbGet('cache', 'customer:' + id);
+    if (!data) { banner('لا يوجد اتصال ولا نسخة محفوظة لهذا العميل', 'bad'); return; }
+    banner('بدون اتصال: تعرض آخر بيانات محفوظة', 'offline');
+  }
+  renderCustomer(data);
+  locate();
+}
+
+function renderCustomer(data) {
+  const c = data.customer;
+  el('customerCard').innerHTML = '<h2>' + escapeHtml(c.name) + '</h2>'
+    + '<p class="muted">' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
+    + '<p class="muted">' + data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
+    + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</p>';
+  const select = el('invoice');
+  select.innerHTML = data.open_invoices.map(i =>
+    '<option value="' + i.id + '" data-left="' + i.outstanding + '">' + escapeHtml(i.number) + ' · متبقي ' + money(i.outstanding)
+    + ' · استحقاق ' + i.due_on + '</option>').join('') || '<option value="">لا فواتير مفتوحة</option>';
+  const first = data.open_invoices[0];
+  el('amount').value = first ? first.outstanding.toFixed(2) : '';
+  el('historyCard').innerHTML = '<h2>آخر الحركة</h2>'
+    + (data.payments.length ? data.payments.map(p => '<div class="invoice"><div class="row"><span>' + money(p.amount)
+      + '</span><span class="muted">' + p.method + ' · ' + String(p.recorded_at).slice(0, 10) + '</span></div>'
+      + (p.note ? '<div class="meta">' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('')
+      : '<p class="muted">لا دفعات مسجلة بعد.</p>')
+    + (data.visits.length ? '<h2 style="margin-top:12px">الزيارات</h2>' + data.visits.map(v =>
+      '<div class="invoice"><div class="row"><span>' + v.outcome + '</span><span class="muted">' + String(v.at).slice(0, 10) + '</span></div></div>').join('') : '');
+}
+
+/* ---------- camera and location ---------- */
+function attachPhoto(input) {
+  const file = input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const img = new Image();
+    img.onload = () => {
+      const max = 900;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      state.photo = canvas.toDataURL('image/jpeg', 0.6);
+      el('photoWrap').innerHTML = '<img class="photo" src="' + state.photo + '" alt="صورة الإيصال">';
+    };
+    img.src = reader.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function locate() {
+  if (!navigator.geolocation) { el('geoNote').textContent = 'الجهاز لا يدعم تحديد الموقع.'; return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => { state.geo = { lat: pos.coords.latitude, lon: pos.coords.longitude };
+      el('geoNote').textContent = 'الموقع: ' + state.geo.lat.toFixed(5) + ', ' + state.geo.lon.toFixed(5); },
+    () => { state.geo = null; el('geoNote').textContent = 'لم يتم السماح بالموقع: ستُسجل الدفعة بدونه.'; },
+    { timeout: 8000, maximumAge: 60000 });
+}
+
+/* ---------- recording ---------- */
+async function recordPayment() {
+  const invoiceId = el('invoice').value;
+  if (!invoiceId) { banner('لا توجد فاتورة مفتوحة', 'bad'); return; }
+  const payload = {
+    client_uuid: crypto.randomUUID(),
+    invoice_id: invoiceId,
+    amount: Number(el('amount').value),
+    method: el('method').value,
+    note: el('note').value.trim() || null,
+    photo: state.photo,
+    lat: state.geo ? state.geo.lat : null,
+    lon: state.geo ? state.geo.lon : null,
+    captured_at: new Date().toISOString().slice(0, 10),
+    device: navigator.userAgent.slice(0, 120)
+  };
+  if (!(payload.amount > 0)) { banner('أدخل مبلغاً أكبر من صفر', 'bad'); return; }
+  el('amount').value = ''; el('note').value = ''; el('photoWrap').innerHTML = ''; state.photo = null;
+  const sent = await sendOrQueue('payment', payload);
+  banner(sent === 'sent' ? 'تم تسجيل الدفعة على الخادم' : 'بدون اتصال: الدفعة محفوظة على الجهاز وستُرسل تلقائياً', sent === 'sent' ? 'ok' : 'offline');
+  await refreshQueueBadge();
+  if (sent === 'sent') openCustomer(state.customer);
+}
+
+async function recordVisit() {
+  if (!state.customer) return;
+  const payload = {
+    client_uuid: crypto.randomUUID(),
+    customer_id: state.customer,
+    outcome: el('outcome').value,
+    note: null,
+    lat: state.geo ? state.geo.lat : null,
+    lon: state.geo ? state.geo.lon : null,
+    at: new Date().toISOString().slice(0, 10)
+  };
+  const sent = await sendOrQueue('visit', payload);
+  banner(sent === 'sent' ? 'تم تسجيل الزيارة' : 'بدون اتصال: الزيارة محفوظة على الجهاز', sent === 'sent' ? 'ok' : 'offline');
+  await refreshQueueBadge();
+}
+
+async function sendOrQueue(kind, payload) {
+  const record = { kind, payload, queued_at: new Date().toISOString(), error: null };
+  try {
+    const r = await api(kind === 'payment' ? API.payment : API.visit, { method: 'POST', body: JSON.stringify(payload) });
+    if (r.ok) return 'sent';
+    const body = await r.json().catch(() => ({}));
+    record.error = (body.detail && JSON.stringify(body.detail)) || ('HTTP ' + r.status);
+  } catch (e) {
+    record.error = 'network';
+  }
+  await idbPut('queue', record, payload.client_uuid);
+  if ('serviceWorker' in navigator && 'SyncManager' in window && record.error === 'network') {
+    try { const reg = await navigator.serviceWorker.ready; await reg.sync.register('tahsil-sync'); } catch (e) {}
+  }
+  return 'queued';
+}
+
+/* ---------- the queue ---------- */
+async function refreshQueueBadge() {
+  const rows = await idbAll('queue');
+  el('queueBadge').textContent = rows.length;
+  return rows.length;
+}
+
+async function renderQueue() {
+  const rows = await idbAll('queue');
+  const list = el('queueList');
+  if (!rows.length) { list.innerHTML = '<p class="muted">لا شيء ينتظر المزامنة.</p>'; return; }
+  list.innerHTML = rows.map(r => '<div class="queue-item">'
+    + (r.kind === 'payment' ? 'دفعة ' + money(r.payload.amount) : 'زيارة ' + r.payload.outcome)
+    + ' · ' + String(r.queued_at).slice(0, 16).replace('T', ' ')
+    + (r.error && r.error !== 'network' ? '<div class="muted">رفض الخادم: ' + escapeHtml(r.error) + '</div>' : '')
+    + '</div>').join('');
+}
+
+async function syncNow() {
+  const rows = await idbAll('queue');
+  if (!rows.length) { banner('لا شيء ينتظر المزامنة', 'ok'); return; }
+  let ok = 0, failed = 0;
+  for (const record of rows) {
+    try {
+      const r = await api(record.kind === 'payment' ? API.payment : API.visit,
+        { method: 'POST', body: JSON.stringify(record.payload) });
+      if (r.ok) { await idbDel('queue', record.client_uuid); ok++; }
+      else { failed++; const body = await r.json().catch(() => ({})); record.error = JSON.stringify(body.detail || body); await idbPut('queue', record, record.client_uuid); }
+    } catch (e) { failed++; record.error = 'network'; await idbPut('queue', record, record.client_uuid); break; }
+  }
+  await refreshQueueBadge(); await renderQueue();
+  banner(ok + ' تم إرسالها' + (failed ? ' · ' + failed + ' ما زالت محفوظة' : ''), failed ? 'offline' : 'ok');
+  if (state.view === 'route') loadRoute();
+}
+
+/* ---------- manager ---------- */
+async function loadSummary() {
+  try {
+    const r = await api(API.summary);
+    if (!r.ok) { banner('الملخص يحتاج حساب مدير', 'bad'); return; }
+    const d = await r.json();
+    el('sumToday').textContent = money(d.collected_today);
+    el('sumCount').textContent = d.payments_today;
+    el('sumOutstanding').textContent = money(d.outstanding);
+    el('sumOpen').textContent = d.open_invoices;
+    el('sumMethods').textContent = 'نقدي ' + money(d.by_method.cash) + ' · شيك ' + money(d.by_method.cheque)
+      + ' · تحويل ' + money(d.by_method.transfer) + ' · محفظة ' + money(d.by_method.wallet);
+    el('sumWorst').innerHTML = d.worst_debtors.map(w => '<div class="invoice"><div class="row"><span>' + escapeHtml(w.name)
+      + '</span><span class="amount">' + money(w.outstanding) + '</span></div><div class="meta">' + w.bucket + '</div></div>').join('')
+      || '<p class="muted">لا مديونيات.</p>';
+    el('sumReps').innerHTML = d.reps.map(r2 => '<div class="invoice"><div class="row"><span>' + escapeHtml(r2.name)
+      + '</span><span>' + money(r2.collected) + '</span></div><div class="meta">' + r2.payments + ' دفعة</div></div>').join('');
+  } catch (e) { banner('تعذر تحميل الملخص', 'bad'); }
+}
+
+/* ---------- boot ---------- */
+async function boot() {
+  await openDb();
+  await refreshQueueBadge();
+  if ('serviceWorker' in navigator) {
+    try { await navigator.serviceWorker.register('/sw.js'); } catch (e) {}
+    navigator.serviceWorker.addEventListener('message', ev => { if (ev.data === 'sync') syncNow(); });
+  }
+  window.addEventListener('online', () => { banner('عاد الاتصال: تتم المزامنة', 'ok'); syncNow(); });
+  window.addEventListener('offline', () => banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline'));
+  if (!navigator.onLine) banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline');
+  if (state.token) {
+    el('whoami').textContent = (state.rep ? state.rep.name : '') + (state.rep && state.rep.role === 'manager' ? ' · مدير' : '');
+    go('route');
+  } else {
+    go('login');
+  }
+  if (!window.matchMedia('(display-mode: standalone)').matches && window.deferredPrompt) {
+    banner('يمكنك تثبيت التطبيق على الشاشة من قائمة المتصفح', 'ok');
+  }
+}
+boot();
+</script>
+</body>
+</html>
+"""
+
+MANIFEST = r"""{
+  "name": "Tahsil - تحصيل",
+  "short_name": "Tahsil",
+  "description": "تطبيق التحصيل الميداني: خط السير، تسجيل الدفعات بدون إنترنت، وإيصال فوري",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f6f8f7",
+  "theme_color": "#0d6b4f",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
+"""
+
+SERVICE_WORKER = r"""// Keeps the app usable with no signal: the shell is cached, the last GET answers are cached,
+// and anything the rep recorded while offline is sent as soon as the phone is back online.
+const SHELL = 'tahsil-shell-v1';
+const DATA = 'tahsil-data-v1';
+const SHELL_FILES = ['/', '/manifest.webmanifest', '/icon.svg'];
+
+self.addEventListener('install', event => {
+  event.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', event => {
+  event.waitUntil(caches.keys().then(keys => Promise.all(
+    keys.filter(k => k !== SHELL && k !== DATA).map(k => caches.delete(k))
+  )).then(() => self.clients.claim()));
+});
+
+self.addEventListener('fetch', event => {
+  const url = new URL(event.request.url);
+  if (event.request.method !== 'GET' || url.origin !== location.origin) return;
+  if (url.pathname.startsWith('/api/')) {
+    // Network first for data, the cached answer when the network is not there.
+    event.respondWith(fetch(event.request).then(res => {
+      const copy = res.clone();
+      caches.open(DATA).then(c => c.put(event.request, copy));
+      return res;
+    }).catch(() => caches.match(event.request)));
+    return;
+  }
+  event.respondWith(caches.match(event.request).then(hit => hit || fetch(event.request).then(res => {
+    const copy = res.clone();
+    caches.open(SHELL).then(c => c.put(event.request, copy));
+    return res;
+  })));
+});
+
+// Background sync where the browser supports it: the page posts to the queue, the worker wakes up
+// and asks the open page to flush it. Without support the page syncs on the online event instead.
+self.addEventListener('sync', event => {
+  if (event.tag === 'tahsil-sync') {
+    event.waitUntil(self.clients.matchAll({ includeUncontrolled: true }).then(list => {
+      list.forEach(client => client.postMessage('sync'));
+    }));
+  }
+});
+"""
+
+ICON = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Tahsil">
+  <rect width="512" height="512" rx="96" fill="#0d6b4f"/>
+  <path d="M128 176h256v48H128z" fill="#ffffff" opacity="0.95"/>
+  <path d="M152 248h208c22 0 40 18 40 40v96H112v-96c0-22 18-40 40-40z" fill="#ffffff" opacity="0.18"/>
+  <path d="M192 296h128v24H192z" fill="#ffffff"/>
+  <circle cx="352" cy="160" r="40" fill="#e6f2ed"/>
+  <path d="M336 160l12 12 22-26" stroke="#0d6b4f" stroke-width="12" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+"""
+
+DEMO = r"""<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tahsil - جولة سريعة</title>
+<style>
+  body{margin:0;background:#f6f8f7;color:#10231c;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
+  main{max-width:760px;margin:0 auto;padding:24px 18px 48px}
+  h1{font-size:24px;margin:0 0 6px}
+  .sub{color:#5d6f68;margin:0 0 22px}
+  .step{background:#fff;border:1px solid #dbe5e0;border-radius:14px;padding:16px;margin-bottom:12px}
+  .step b{display:block;color:#0d6b4f;font-size:13px;letter-spacing:.4px;margin-bottom:4px}
+  .step h2{font-size:17px;margin:0 0 6px}
+  .step p{margin:0;color:#31463d}
+  a.btn{display:inline-block;background:#0d6b4f;color:#fff;text-decoration:none;padding:12px 18px;border-radius:12px;font-weight:600;margin-top:8px}
+  .note{font-size:13px;color:#5d6f68;margin-top:18px}
+  code{background:#eef3f1;padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Tahsil · تحصيل</h1>
+  <p class="sub">تطبيق المندوب الذي يحصّل الفواتير في الشارع، ويعمل عندما لا يوجد إنترنت.</p>
+
+  <div class="step"><b>1</b><h2>الصباح: خط سير مرتب</h2>
+    <p>يفتح المندوب التطبيق فيجد كل عميل عليه مبلغ، مرتباً بقدم الدين أولاً ثم بالمبلغ. لا يبحث في كشف، ولا يقرر من يزور أولاً من ذاكرته.</p></div>
+
+  <div class="step"><b>2</b><h2>في المحل: دفعة في ثلاث ثوانٍ</h2>
+    <p>يفتح العميل، يختار الفاتورة، يكتب المبلغ، ويصوّر الإيصال بالكاميرا إن أراد. الإيصال النصي جاهز للمشاركة مع العميل في نفس اللحظة.</p></div>
+
+  <div class="step"><b>3</b><h2>في الشارع بدون شبكة</h2>
+    <p>لو النت مقطوع، الدفعة تُحفظ على الجهاز وتظهر في قائمة «ما ينتظر المزامنة». أول ما يرجع الاتصال تُرسل وحدها. كل دفعة تحمل معرّفاً واحداً، فإعادة الإرسال لا تحسب المبلغ مرتين.</p></div>
+
+  <div class="step"><b>4</b><h2>آخر النهار: شاشة المدير</h2>
+    <p>محصّل اليوم بطريقة الدفع، إجمالي المستحق، أعلى المديونيات، أداء كل مندوب، وسجل تدقيق بكل عملية: من فعلها، من أي IP، وتحت أي رقم طلب.</p></div>
+
+  <a class="btn" href="/">افتح التطبيق</a>
+  <p class="note">للتجربة: كود المندوب <code>R-1042</code> وكود المدير <code>M-1000</code>. البيانات تجريبية بالكامل.
+  التطبيق يُثبَّت على الشاشة من المتصفح، ويعمل بدون إنترنت، ويستخدم الكاميرا والموقع. وهو تطبيق ويب قابل للتثبيت (PWA) وليس نسخة من متجر التطبيقات.</p>
+</main>
+</body>
+</html>
+"""

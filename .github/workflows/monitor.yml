@@ -1,0 +1,101 @@
+name: monitor
+
+# The monitoring half of item 6: a scheduled check against the live deployment that opens an issue
+# when the app is not healthy or the error table crosses a threshold, and closes it again when the
+# deployment recovers. No account and no fee; the history stays in the repo's issues.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"   # every six hours, off the hour so it does not race the other checks
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  APP_URL: https://tahsil.vercel.app
+  HEALTH_PATH: /api/health
+  ERRORS_PATH: /api/errors/summary
+  ERROR_LIMIT: "20"
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Probe the live deployment
+        id: probe
+        run: |
+          set -o pipefail
+          code=$(curl -s -o health.json -w '%{http_code}' --max-time 30 "$APP_URL$HEALTH_PATH" || echo 000)
+          echo "--- health ($code)"; cat health.json 2>/dev/null || true; echo
+          summary=$(curl -s --max-time 30 "$APP_URL$ERRORS_PATH" || echo '{}')
+          count=$(printf '%s' "$summary" | jq -r 'if (.count|type) == "number" then .count else "unknown" end')
+          echo "errors in the last 24h: $count"
+          state=ok
+          if [ "$code" != "200" ]; then state=down; fi
+          if [ "$count" != "unknown" ] && [ "$count" -gt "$ERROR_LIMIT" ]; then state=errors; fi
+          echo "state=$state" >> "$GITHUB_OUTPUT"
+          # which check failed, when, and what it saw: an alert someone can act on at a glance
+          if [ "$state" = "down" ]; then
+            failing="the health check at $HEALTH_PATH answered $code instead of 200"
+          else
+            failing="the error count for the last 24 hours is $count, over the limit of $ERROR_LIMIT"
+          fi
+          {
+            echo "### $APP_URL"
+            echo ""
+            echo "**Failing check:** $failing"
+            echo ""
+            echo "**When:** $(date -u '+%Y-%m-%d %H:%M UTC')"
+            echo ""
+            echo "- health: $code ($HEALTH_PATH)"
+            echo "- errors in the last 24h: $count (limit $ERROR_LIMIT)"
+            echo ""
+            echo "This issue closes itself when a later run finds the deployment healthy again."
+            echo ""
+            echo '```json'
+            cat health.json 2>/dev/null || true
+            echo '```'
+            echo ""
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > body.md
+
+      # gh needs to know which repository it is talking to: this job has no checkout, so -R is how
+      - name: Open the issue when it is not healthy
+        if: steps.probe.outputs.state != 'ok'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != "true" ]; then
+            echo "issues are disabled on this repository, so this failed run is the alert:"
+            cat body.md
+            exit 1
+          fi
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "monitor: $APP_URL in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            echo "already open: #$existing"
+            gh issue comment -R "$GITHUB_REPOSITORY" "$existing" --body-file body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "monitor: $APP_URL is not healthy" --body-file body.md
+          fi
+
+      - name: Close the issue when it has recovered
+        if: steps.probe.outputs.state == 'ok'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -o pipefail
+          # a repository with issues turned off is a valid configuration: there is nothing to close
+          if [ "$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_issues)" != "true" ]; then
+            echo "healthy, and issues are disabled on this repository: nothing to close"
+            exit 0
+          fi
+          existing=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "monitor: $APP_URL in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            gh issue comment -R "$GITHUB_REPOSITORY" "$existing" --body "Recovered: health 200 and the error count is inside the limit. Closing."
+            gh issue close -R "$GITHUB_REPOSITORY" "$existing"
+          else
+            echo "healthy, nothing open"
+          fi

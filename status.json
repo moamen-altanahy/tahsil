@@ -1,0 +1,33 @@
+{
+  "generated": false,
+  "generatedAt": null,
+  "commit": null,
+  "branch": null,
+  "runId": null,
+  "runUrl": null,
+  "tests": {
+    "unit": 0,
+    "integration": 0,
+    "e2e": 0,
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "failedNames": [],
+    "failedNamesTotal": 0
+  },
+  "coverage": {
+    "statements": 0,
+    "branches": 0,
+    "functions": 0,
+    "lines": 0
+  },
+  "load": {
+    "p95Ms": null,
+    "p50Ms": null,
+    "requests": 0,
+    "concurrency": null,
+    "errors": 0
+  },
+  "drill": null,
+  "whatsNew": []
+}

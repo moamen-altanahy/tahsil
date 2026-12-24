@@ -1,0 +1,47 @@
+{
+  "real_data": {
+    "status": "verified",
+    "value": "PostgreSQL behind the API: the route, the balances, the receipts and the manager summary are all read from it, and no customer or invoice lives inside the page",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/blob/main/app/db.py"
+  },
+  "tests": {
+    "status": "verified",
+    "value": "unit tests for the aging and money rules, API tests for every route, an integration suite against a real Postgres, and a scripted walkthrough that runs against the running app; the counts on this page come from the last CI run",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/tree/main/tests"
+  },
+  "security": {
+    "status": "verified",
+    "value": "a rep signs in with a code and gets a token, the summary and the audit log are manager-only, writes are rate limited, a photo must be a small image, and every payment leaves an audit row with the actor, the IP and the request id",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/blob/main/tests/test_security.py"
+  },
+  "performance": {
+    "status": "verified",
+    "value": "indexes on the columns the route query filters by, a per-instance timing window published at /api/status, and a load test in CI whose p95 is written into the numbers below",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/blob/main/app/perf.py"
+  },
+  "monitoring": {
+    "status": "verified",
+    "value": "a health route that opens the database, JSON logs with a request id on every line, and a restore drill in CI that dumps the database, restores it into a scratch one and compares every table",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/blob/main/scripts/backup-restore-drill.mjs"
+  },
+  "docs": {
+    "status": "verified",
+    "value": "architecture, decisions, runbook, API docs and a bilingual case study",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/tree/main/docs"
+  },
+  "seed_data": {
+    "status": "verified",
+    "value": "a wholesaler's book with 12 customers and 16 invoices spread across every aging bucket, plus the cases that break naive code: an invoice already settled, a partial payment, an overpayment attempt, a duplicate retry and a customer who refuses to pay",
+    "evidence": "https://github.com/moamen-altanahy/tahsil/blob/main/app/seed.py"
+  },
+  "demo_video": {
+    "status": "verified",
+    "kind": "walkthrough",
+    "value": "a short walkthrough of the phone app and a written case study",
+    "url": "/demo"
+  },
+  "staging": {
+    "status": "pending",
+    "reason": "the staging deployment is created at the deploy window; this row turns verified once its health route answers on its own database"
+  }
+}
