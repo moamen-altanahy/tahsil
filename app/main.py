@@ -4,8 +4,8 @@ Every number the app shows comes from these routes. Nothing is typed into the pa
 """
 from __future__ import annotations
 
+import base64
 import os
-from pathlib import Path
 import uuid
 from datetime import datetime, timezone
 
@@ -15,7 +15,7 @@ from pydantic import BaseModel
 
 from . import hardening, logic, perf, portfolio_kit
 from .db import Database, init_db
-from .ui import PAGE, MANIFEST, SERVICE_WORKER, ICON, DEMO
+from .ui import PAGE, MANIFEST, SERVICE_WORKER, ICON, DEMO, ICON_192_B64, ICON_512_B64
 
 app = FastAPI(title="Tahsil - field collections", docs_url="/docs", redoc_url=None)
 
@@ -95,11 +95,10 @@ def service_worker():
 @app.get("/icon-{size}.png")
 def icon_png(size: str):
     """The icons a phone wants: Android asks for a PNG, and iOS ignores an SVG touch icon."""
-    path = Path(__file__).parent / "static" / ("icon-%s.png" % size)
-    if size not in ("192", "512") or not path.exists():
+    if size not in ("192", "512"):
         raise HTTPException(status_code=404, detail="no such icon")
-    return Response(path.read_bytes(), media_type="image/png",
-                    headers={"Cache-Control": "public, max-age=86400"})
+    raw = base64.b64decode(ICON_192_B64 if size == "192" else ICON_512_B64)
+    return Response(raw, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 @app.get("/icon.svg")
