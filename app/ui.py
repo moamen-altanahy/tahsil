@@ -224,7 +224,9 @@ async function idbPut(store, value, key) {
   const d = await openDb();
   return new Promise((res, rej) => {
     const tx = d.transaction(store, 'readwrite');
-    tx.objectStore(store).put(value, key);
+    const os = tx.objectStore(store);
+    // the queue store carries its key in the record (keyPath); the cache store needs it passed
+    if (os.keyPath) os.put(value); else os.put(value, key);
     tx.oncomplete = () => res(true); tx.onerror = () => rej(tx.error);
   });
 }
@@ -445,7 +447,7 @@ async function recordVisit() {
 }
 
 async function sendOrQueue(kind, payload) {
-  const record = { kind, payload, queued_at: new Date().toISOString(), error: null };
+  const record = { client_uuid: payload.client_uuid, kind, payload, queued_at: new Date().toISOString(), error: null };
   try {
     const r = await api(kind === 'payment' ? API.payment : API.visit, { method: 'POST', body: JSON.stringify(payload) });
     if (r.ok) return 'sent';
@@ -487,7 +489,7 @@ async function syncNow() {
     try {
       const r = await api(record.kind === 'payment' ? API.payment : API.visit,
         { method: 'POST', body: JSON.stringify(record.payload) });
-      if (r.ok) { await idbDel('queue', record.client_uuid); ok++; }
+      if (r.ok) { await idbDel('queue', record.client_uuid || record.payload.client_uuid); ok++; }
       else { failed++; const body = await r.json().catch(() => ({})); record.error = JSON.stringify(body.detail || body); await idbPut('queue', record, record.client_uuid); }
     } catch (e) { failed++; record.error = 'network'; await idbPut('queue', record, record.client_uuid); break; }
   }
