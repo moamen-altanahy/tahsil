@@ -6,7 +6,8 @@
    writes `status.json` to the `status` branch (no deployment spent on numbers).
 2. Vercel builds the project from `main`; `api/index.py` is the single function.
 3. Check `GET /api/health` on the live domain: `status: ok`, a `database_host`, and the commit.
-4. Push to `staging` for the staging deployment, which has its own database.
+4. The staging project (tahsil-staging) tracks `main` and builds the same commit against its own Neon
+database, so a change can be tried on a copy of the book before it reaches the real one.
 
 ## The database
 

@@ -42,7 +42,7 @@
   },
   "staging": {
     "status": "verified",
-    "value": "a staging deployment of its own on its own Postgres (ep-wild-night, not the production host), running the staging branch with the same seeded book",
+    "value": "a staging deployment of its own on its own Postgres (ep-wild-night, not the production host), built from the same commit as production so a change can be tried against a copy of the book before it reaches the real one",
     "url": "https://tahsil-staging.vercel.app",
     "evidence": "https://tahsil-staging.vercel.app/api/health"
   }

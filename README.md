@@ -7,7 +7,7 @@ GPS point where it happened. It keeps working with no signal, and syncs when the
 online. The manager gets the day's collections by method, the worst debtors, and an audit trail.
 
 - Live: https://tahsil-nine.vercel.app (app) · /demo (four-step walkthrough) · /status (the nine sections)
-- Staging: https://tahsil-staging.vercel.app on its own database
+- Staging: https://tahsil-staging.vercel.app - the same commit as production, on its own database
 - API docs: /docs
 - Sign in for a look: rep code `R-1042`, manager code `M-1000`
 
@@ -28,7 +28,7 @@ collecting it twice.
 |---|------|-------|
 | 1 | Real Postgres and a real API behind every number | `app/db.py`, `app/main.py` |
 | 2 | Unit, API, integration and walkthrough tests with coverage | `tests/`, `/status` |
-| 3 | CI that deploys itself, and a staging deployment on its own database | `.github/workflows/ci.yml`, staging URL in `/status` |
+| 3 | CI that deploys itself, and a staging deployment on its own database (same commit, separate Neon project) | `.github/workflows/ci.yml`, staging URL in `/status` |
 | 4 | Rep tokens, manager-only views, rate limit, audit log, image validation | `app/portfolio_kit.py`, `tests/test_security.py` |
 | 5 | Indexes, a measured p95 from a load test, a per-instance timing window | `app/perf.py`, `scripts/load-test.mjs` |
 | 6 | Structured logs, health with a database check, a restore drill | `app/portfolio_kit.py`, `scripts/backup-restore-drill.mjs` |
