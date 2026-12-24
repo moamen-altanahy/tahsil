@@ -1,0 +1,43 @@
+{
+  "generated": true,
+  "generatedAt": "2026-12-24T22:21:20.168577+00:00",
+  "commit": "fccb4158cbd1cfbb889a4b5a376128d85b02c41a",
+  "branch": "main",
+  "runId": "51677268970",
+  "runUrl": "https://github.com/moamen-altanahy/tahsil/actions/runs/51677268970",
+  "tests": {
+    "unit": 51,
+    "integration": 4,
+    "e2e": 21,
+    "total": 76,
+    "passed": 76,
+    "failed": 0,
+    "failedNames": [],
+    "failedNamesTotal": 0
+  },
+  "drill": {
+    "ok": true,
+    "dumpBytes": 14179,
+    "tablesCompared": 7,
+    "tablesMatched": 7
+  },
+  "coverage": {
+    "statements": 80.1,
+    "branches": 80.1,
+    "functions": 80.1,
+    "lines": 80.1
+  },
+  "load": {
+    "p95Ms": 171.1,
+    "p50Ms": 129.4,
+    "requests": 300,
+    "concurrency": 15,
+    "errors": 0
+  },
+  "whatsNew": [
+    "تطبيق تحصيل ميداني يعمل على الموبايل: خط سير مرتب بالأقدمية والمبلغ، ودفعة تُسجل في الشارع بدون إنترنت وتُزامن وحدها بعد كده.",
+    "كل دفعة تحمل معرّفاً واحداً من الجهاز، فلو الاتصال قطع وأُعيد الإرسال لا تُحسب مرتين.",
+    "إيصال نصي جاهز للمشاركة مع العميل في نفس اللحظة، وفيه المبلغ والمتبقي وموقع التسجيل.",
+    "شاشة مدير: محصل اليوم بطريقة الدفع، أعلى المديونيات، وأداء كل مندوب، وسجل تدقيق بكل عملية."
+  ]
+}
