@@ -280,6 +280,10 @@ function moneyLocale() {
   return (q || c || 'en').toLowerCase() === 'ar' ? 'ar-EG' : 'en-EG';
 }
 const money = n => Number(n || 0).toLocaleString(moneyLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const isArabic = () => moneyLocale() === 'ar-EG';
+/* A count of invoices, in the page's own language. Written here rather than left to the dictionary:
+   "2 invoice" is not English, and the order of the words around a name has to stay put. */
+const invoicesLabel = n => isArabic() ? n + ' فاتورة' : n + (Number(n) === 1 ? ' invoice' : ' invoices');
 function banner(text, kind) {
   const b = el('banner');
   b.textContent = text; b.className = 'banner ' + (kind || 'ok');
@@ -349,8 +353,15 @@ function renderRoute(data, fromCache) {
     return '<div class="customer" onclick="openCustomer(\'' + c.customer.id + '\')">'
       + '<div class="top"><span class="name" data-raw>' + escapeHtml(c.customer.name) + '</span>'
       + '<span class="amount">' + money(c.outstanding) + '</span></div>'
-      + '<div class="row"><span class="muted"><span data-raw>' + escapeHtml(c.customer.area || '') + '</span> · '
-      + c.invoices + ' فاتورة</span>' + chip + '</div>'
+      + '<div class="row"><span class="muted" dir="' + (isArabic() ? 'rtl' : 'ltr') + '">'
+      /* English reads the count first ("2 invoices · El Mahalla El Kubra"); Arabic reads the place
+         first. Each half is isolated, so the separator cannot swap sides on its own. */
+      + (isArabic()
+          ? '<span data-raw dir="auto">' + escapeHtml(c.customer.area || '') + '</span> · '
+            + '<span dir="rtl">' + escapeHtml(invoicesLabel(c.invoices)) + '</span>'
+          : '<span dir="ltr">' + escapeHtml(invoicesLabel(c.invoices)) + '</span> · '
+            + '<span data-raw dir="auto">' + escapeHtml(c.customer.area || '') + '</span>')
+      + '</span>' + chip + '</div>'
       + '</div>';
   }).join('');
 }
@@ -382,8 +393,10 @@ function renderCustomer(data) {
   const c = data.customer;
   el('customerCard').innerHTML = '<h2 data-raw>' + escapeHtml(c.name) + '</h2>'
     + '<p class="muted" data-raw>' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
-    + '<p class="muted">' + data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
-    + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</p>';
+    + '<p class="muted" dir="' + (isArabic() ? 'rtl' : 'ltr') + '">'
+    + escapeHtml(isArabic() ? data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
+        : data.open_invoices.length + (data.open_invoices.length === 1 ? ' open invoice · total ' : ' open invoices · total '))
+    + '<span dir="ltr">' + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</span></p>';
   const select = el('invoice');
   select.innerHTML = data.open_invoices.map(i =>
     '<option value="' + i.id + '" data-left="' + i.outstanding + '">' + escapeHtml(i.number) + ' · متبقي ' + money(i.outstanding)
