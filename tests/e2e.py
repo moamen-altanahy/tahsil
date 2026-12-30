@@ -49,7 +49,9 @@ def main():
     print("== 1. the app shell")
     status, html = call("GET", "/")
     check("the shell answers 200", status == 200)
-    check("the shell is the Arabic app", isinstance(html, str) and 'dir="rtl"' in html)
+    # The shell opens in English; the Arabic it was written in is still served behind the switch.
+    check("the shell opens in English and still carries the Arabic",
+          isinstance(html, str) and 'dir="ltr"' in html and "btn-lang" in html and "تسجيل الدخول" in html)
     status, manifest = call("GET", "/manifest.webmanifest")
     check("the manifest makes it installable", status == 200 and manifest.get("display") == "standalone")
     status, _ = call("GET", "/sw.js")
