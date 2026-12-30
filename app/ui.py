@@ -271,7 +271,15 @@ async function idbGet(store, key) {
 
 /* ---------- small helpers ---------- */
 const el = id => document.getElementById(id);
-const money = n => Number(n || 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/* The page opens in English, so a figure on it is written in Latin digits; Arabic keeps its own.
+   The language is read from the URL and the cookie the switch sets, not from a value that may not
+   have run yet when the first screen renders. */
+function moneyLocale() {
+  const q = new URLSearchParams(location.search).get('lang');
+  const c = (document.cookie.match(/(?:^|; )tahsil_lang=([^;]*)/) || [])[1];
+  return (q || c || 'en').toLowerCase() === 'ar' ? 'ar-EG' : 'en-EG';
+}
+const money = n => Number(n || 0).toLocaleString(moneyLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function banner(text, kind) {
   const b = el('banner');
   b.textContent = text; b.className = 'banner ' + (kind || 'ok');
@@ -341,7 +349,8 @@ function renderRoute(data, fromCache) {
     return '<div class="customer" onclick="openCustomer(\'' + c.customer.id + '\')">'
       + '<div class="top"><span class="name" data-raw>' + escapeHtml(c.customer.name) + '</span>'
       + '<span class="amount">' + money(c.outstanding) + '</span></div>'
-      + '<div class="row"><span class="muted">' + (c.customer.area || '') + ' · ' + c.invoices + ' فاتورة</span>' + chip + '</div>'
+      + '<div class="row"><span class="muted"><span data-raw>' + escapeHtml(c.customer.area || '') + '</span> · '
+      + c.invoices + ' فاتورة</span>' + chip + '</div>'
       + '</div>';
   }).join('');
 }
@@ -371,8 +380,8 @@ async function openCustomer(id) {
 
 function renderCustomer(data) {
   const c = data.customer;
-  el('customerCard').innerHTML = '<h2>' + escapeHtml(c.name) + '</h2>'
-    + '<p class="muted">' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
+  el('customerCard').innerHTML = '<h2 data-raw>' + escapeHtml(c.name) + '</h2>'
+    + '<p class="muted" data-raw>' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
     + '<p class="muted">' + data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
     + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</p>';
   const select = el('invoice');
@@ -384,7 +393,7 @@ function renderCustomer(data) {
   el('historyCard').innerHTML = '<h2>آخر الحركة</h2>'
     + (data.payments.length ? data.payments.map(p => '<div class="invoice"><div class="row"><span>' + money(p.amount)
       + '</span><span class="muted">' + p.method + ' · ' + String(p.recorded_at).slice(0, 10) + '</span></div>'
-      + (p.note ? '<div class="meta">' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('')
+      + (p.note ? '<div class="meta" data-raw>' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('')
       : '<p class="muted">لا دفعات مسجلة بعد.</p>')
     + (data.visits.length ? '<h2 style="margin-top:12px">الزيارات</h2>' + data.visits.map(v =>
       '<div class="invoice"><div class="row"><span>' + v.outcome + '</span><span class="muted">' + String(v.at).slice(0, 10) + '</span></div></div>').join('') : '');
@@ -524,10 +533,10 @@ async function loadSummary() {
     el('sumOpen').textContent = d.open_invoices;
     el('sumMethods').textContent = 'نقدي ' + money(d.by_method.cash) + ' · شيك ' + money(d.by_method.cheque)
       + ' · تحويل ' + money(d.by_method.transfer) + ' · محفظة ' + money(d.by_method.wallet);
-    el('sumWorst').innerHTML = d.worst_debtors.map(w => '<div class="invoice"><div class="row"><span>' + escapeHtml(w.name)
+    el('sumWorst').innerHTML = d.worst_debtors.map(w => '<div class="invoice"><div class="row"><span data-raw>' + escapeHtml(w.name)
       + '</span><span class="amount">' + money(w.outstanding) + '</span></div><div class="meta">' + w.bucket + '</div></div>').join('')
       || '<p class="muted">لا مديونيات.</p>';
-    el('sumReps').innerHTML = d.reps.map(r2 => '<div class="invoice"><div class="row"><span>' + escapeHtml(r2.name)
+    el('sumReps').innerHTML = d.reps.map(r2 => '<div class="invoice"><div class="row"><span data-raw>' + escapeHtml(r2.name)
       + '</span><span>' + money(r2.collected) + '</span></div><div class="meta">' + r2.payments + ' دفعة</div></div>').join('');
   } catch (e) { banner('تعذر تحميل الملخص', 'bad'); }
 }
@@ -618,6 +627,30 @@ boot();
 "شيك": "Cheque",
 "تحويل": "Transfer",
 "محفظة إلكترونية": "Mobile wallet",
+"محفظة": "Wallet",
+"متأخر": "Overdue",
+"يوم": "days",
+"غير مستحق بعد": "Not due yet",
+"فاتورة مفتوحة": "open invoices",
+"فاتورة": "invoice",
+"إجمالي": "total",
+"متبقي": "remaining",
+"استحقاق": "due",
+"دفعة": "payments",
+"دفعات": "payments",
+"آخر الحركة": "Latest activity",
+"الزيارات": "Visits",
+"لا دفعات مسجلة بعد.": "No payments recorded yet.",
+"لا فواتير مفتوحة": "No open invoices",
+"لا مديونيات.": "No debts.",
+"لا توجد مديونيات اليوم.": "No debts today.",
+"لا شيء ينتظر المزامنة.": "Nothing is waiting to sync.",
+"لا شيء ينتظر المزامنة": "Nothing is waiting to sync",
+"لم يتم السماح بالموقع: ستُسجل الدفعة بدونه.": "Location not allowed: the payment is recorded without it.",
+"لم يتم السماح بالموقع: ستُسجل الدفعة بدونه": "Location not allowed: the payment is recorded without it",
+"الموقع:": "Location:",
+"لا توجد فاتورة مفتوحة": "No open invoice",
+"الملخص يحتاج حساب مدير": "The summary needs a manager account",
 "ملاحظة": "Note",
 "صورة الإيصال (اختياري)": "Receipt photo (optional)",
 "تسجيل الدفعة": "Record the payment",

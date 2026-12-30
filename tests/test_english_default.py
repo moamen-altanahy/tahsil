@@ -47,6 +47,28 @@ VISIBLE_ARABIC = """
 """
 
 
+# The same walk, but a value the book carries (a customer's name, an area, a note) is marked
+# data-raw and is never rewritten, so it is not counted as Arabic left behind by the interface.
+BOOK_ARABIC = """
+() => {
+  const out = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const t = n.nodeValue;
+    if (!t || !/[\u0600-\u06FF]/.test(t) || !t.trim()) continue;
+    const el = n.parentElement;
+    if (!el || el.closest('script,style,[data-raw]')) continue;
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || st.visibility === 'hidden') continue;
+    out.push(t.trim());
+  }
+  return out;
+}
+"""
+
+
 @pytest.fixture(scope="module")
 def browser_page():
     with sync_api.sync_playwright() as p:
@@ -111,3 +133,28 @@ def test_the_served_page_declares_english_and_keeps_the_arabic_switch():
     assert "trFlat" in text
     # A cell that carries what the books say is never translated.
     assert "data-raw" in text
+
+
+def test_the_trial_session_carries_no_arabic_but_the_book(browser_page):
+    """The visitor's own flow, in English: the route, a customer, and the manager summary.
+
+    What the book says (a customer's name, an area, a note a collector typed) stays as it was
+    written; the interface around it is English, including the words a figure is composed with.
+    """
+    browser_page.goto("/demo", wait_until="domcontentloaded")
+    browser_page.wait_for_selector("#view-route", state="visible", timeout=20000)
+    browser_page.wait_for_timeout(1800)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English route: {left}"
+
+    browser_page.locator("#view-route .customer").first.click()
+    browser_page.wait_for_selector("#view-customer", state="visible", timeout=20000)
+    browser_page.wait_for_timeout(1200)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English customer screen: {left}"
+
+    browser_page.evaluate("go('summary')")
+    browser_page.wait_for_timeout(1800)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English summary: {left}"
+    assert "Trial session" in browser_page.inner_text("#trialbar")
