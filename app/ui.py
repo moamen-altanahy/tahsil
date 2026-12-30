@@ -261,7 +261,9 @@ async function idbGet(store, key) {
 
 /* ---------- small helpers ---------- */
 const el = id => document.getElementById(id);
-const money = n => Number(n || 0).toLocaleString('ar-EG', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+/* Digits follow the language: the English screen reads Western digits, the Arabic one Arabic-Indic. */
+const NUM_LOCALE = () => (window.__numLocale || 'en-US');
+const money = n => Number(n || 0).toLocaleString(NUM_LOCALE(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 function banner(text, kind) {
   const b = el('banner');
   b.textContent = text; b.className = 'banner ' + (kind || 'ok');
@@ -639,6 +641,7 @@ boot();
   function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
   var q = new URLSearchParams(location.search).get("lang");
   var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
+  window.__numLocale = LANG === "ar" ? "ar-EG" : "en-US";
   if (LANG !== "ar") LANG = "en";
   if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
   window.TAHSIL_LANG = LANG;
@@ -923,6 +926,7 @@ DEMO = r"""<!doctype html>
   function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
   var q = new URLSearchParams(location.search).get("lang");
   var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
+  window.__numLocale = LANG === "ar" ? "ar-EG" : "en-US";
   if (LANG !== "ar") LANG = "en";
   if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
   window.TAHSIL_LANG = LANG;

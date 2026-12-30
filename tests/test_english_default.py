@@ -10,6 +10,7 @@ import re
 import pytest
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:3000").rstrip("/")
+ARABIC_DIGITS = re.compile(r"[\u0660-\u0669]")
 ARABIC = re.compile(r"[\u0600-\u06FF]")
 
 sync_api = pytest.importorskip(
@@ -111,3 +112,25 @@ def test_the_served_page_declares_english_and_keeps_the_arabic_switch():
     assert "trFlat" in text
     # A cell that carries what the books say is never translated.
     assert "data-raw" in text
+
+
+def test_the_english_screen_counts_in_western_digits(browser_page):
+    browser_page.goto("/?lang=en", wait_until="domcontentloaded")
+    browser_page.wait_for_timeout(1500)
+    assert browser_page.evaluate("() => typeof money") == "function", "the money helper is on the page"
+    assert browser_page.evaluate("() => money(1234.5)") == "1,234.50"
+
+
+def test_the_arabic_screen_counts_in_arabic_digits(browser_page):
+    browser_page.goto("/?lang=ar", wait_until="domcontentloaded")
+    browser_page.wait_for_timeout(1500)
+    formatted = browser_page.evaluate("() => money(1234.5)")
+    assert ARABIC_DIGITS.search(formatted), f"Arabic mode still counts in Western digits: {formatted}"
+
+
+def test_the_money_helper_reads_the_language_rather_than_a_fixed_locale():
+    from pathlib import Path
+
+    text = (Path(__file__).resolve().parents[1] / "app" / "ui.py").read_text(encoding="utf-8")
+    assert "window.__numLocale = LANG" in text, "the locale is set from the chosen language"
+    assert "toLocaleString(NUM_LOCALE()" in text, "the money helper follows that locale"
