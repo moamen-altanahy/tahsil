@@ -82,9 +82,15 @@ PAGE = r"""<!doctype html>
   .queue-item:last-child{border-bottom:0}
   footer{text-align:center; color:var(--muted); font-size:12px; padding:8px 0 4px}
   a{color:var(--brand)}
+  .trialbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:#0f2a33;color:#d8ecef;border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:13.5px}
+  .trialbar b{font-weight:600}
+  .trialbar button{background:#1d4753;color:#eaf6f8;border:0;border-radius:8px;padding:7px 11px;
+    font:inherit;font-size:13px;cursor:pointer}
+  .trialbar button:hover{background:#276070}
 </style>
 </head>
-<body>
+<body data-trial="0">
 <header>
   <div>
     <h1>Tahsil · تحصيل</h1>
@@ -94,6 +100,10 @@ PAGE = r"""<!doctype html>
 </header>
 
 <main>
+  <div id="trialbar" class="trialbar hidden">
+    <span><b>جلسة تجريبية</b> · كتابك الخاص، لا يمسّ كتاب أحد</span>
+    <button type="button" onclick="startOver()">ابدأ من جديد</button>
+  </div>
   <div id="banner" class="banner hidden"></div>
 
   <!-- sign in -->
@@ -261,9 +271,25 @@ async function idbGet(store, key) {
 
 /* ---------- small helpers ---------- */
 const el = id => document.getElementById(id);
+<<<<<<< HEAD
 /* Digits follow the language: the English screen reads Western digits, the Arabic one Arabic-Indic. */
 const NUM_LOCALE = () => (window.__numLocale || 'en-US');
 const money = n => Number(n || 0).toLocaleString(NUM_LOCALE(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+=======
+/* The page opens in English, so a figure on it is written in Latin digits; Arabic keeps its own.
+   The language is read from the URL and the cookie the switch sets, not from a value that may not
+   have run yet when the first screen renders. */
+function moneyLocale() {
+  const q = new URLSearchParams(location.search).get('lang');
+  const c = (document.cookie.match(/(?:^|; )tahsil_lang=([^;]*)/) || [])[1];
+  return (q || c || 'en').toLowerCase() === 'ar' ? 'ar-EG' : 'en-EG';
+}
+const money = n => Number(n || 0).toLocaleString(moneyLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const isArabic = () => moneyLocale() === 'ar-EG';
+/* A count of invoices, in the page's own language. Written here rather than left to the dictionary:
+   "2 invoice" is not English, and the order of the words around a name has to stay put. */
+const invoicesLabel = n => isArabic() ? n + ' فاتورة' : n + (Number(n) === 1 ? ' invoice' : ' invoices');
+>>>>>>> 44de640f95a8e22caedaa3f105d838a741355fb3
 function banner(text, kind) {
   const b = el('banner');
   b.textContent = text; b.className = 'banner ' + (kind || 'ok');
@@ -333,7 +359,15 @@ function renderRoute(data, fromCache) {
     return '<div class="customer" onclick="openCustomer(\'' + c.customer.id + '\')">'
       + '<div class="top"><span class="name" data-raw>' + escapeHtml(c.customer.name) + '</span>'
       + '<span class="amount">' + money(c.outstanding) + '</span></div>'
-      + '<div class="row"><span class="muted">' + (c.customer.area || '') + ' · ' + c.invoices + ' فاتورة</span>' + chip + '</div>'
+      + '<div class="row"><span class="muted" dir="' + (isArabic() ? 'rtl' : 'ltr') + '">'
+      /* English reads the count first ("2 invoices · El Mahalla El Kubra"); Arabic reads the place
+         first. Each half is isolated, so the separator cannot swap sides on its own. */
+      + (isArabic()
+          ? '<span data-raw dir="auto">' + escapeHtml(c.customer.area || '') + '</span> · '
+            + '<span dir="rtl">' + escapeHtml(invoicesLabel(c.invoices)) + '</span>'
+          : '<span dir="ltr">' + escapeHtml(invoicesLabel(c.invoices)) + '</span> · '
+            + '<span data-raw dir="auto">' + escapeHtml(c.customer.area || '') + '</span>')
+      + '</span>' + chip + '</div>'
       + '</div>';
   }).join('');
 }
@@ -363,10 +397,12 @@ async function openCustomer(id) {
 
 function renderCustomer(data) {
   const c = data.customer;
-  el('customerCard').innerHTML = '<h2>' + escapeHtml(c.name) + '</h2>'
-    + '<p class="muted">' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
-    + '<p class="muted">' + data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
-    + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</p>';
+  el('customerCard').innerHTML = '<h2 data-raw>' + escapeHtml(c.name) + '</h2>'
+    + '<p class="muted" data-raw>' + (c.area || '') + (c.phone ? ' · ' + escapeHtml(c.phone) : '') + '</p>'
+    + '<p class="muted" dir="' + (isArabic() ? 'rtl' : 'ltr') + '">'
+    + escapeHtml(isArabic() ? data.open_invoices.length + ' فاتورة مفتوحة · إجمالي '
+        : data.open_invoices.length + (data.open_invoices.length === 1 ? ' open invoice · total ' : ' open invoices · total '))
+    + '<span dir="ltr">' + money(data.open_invoices.reduce((s, i) => s + i.outstanding, 0)) + '</span></p>';
   const select = el('invoice');
   select.innerHTML = data.open_invoices.map(i =>
     '<option value="' + i.id + '" data-left="' + i.outstanding + '">' + escapeHtml(i.number) + ' · متبقي ' + money(i.outstanding)
@@ -376,7 +412,7 @@ function renderCustomer(data) {
   el('historyCard').innerHTML = '<h2>آخر الحركة</h2>'
     + (data.payments.length ? data.payments.map(p => '<div class="invoice"><div class="row"><span>' + money(p.amount)
       + '</span><span class="muted">' + p.method + ' · ' + String(p.recorded_at).slice(0, 10) + '</span></div>'
-      + (p.note ? '<div class="meta">' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('')
+      + (p.note ? '<div class="meta" data-raw>' + escapeHtml(p.note) + '</div>' : '') + '</div>').join('')
       : '<p class="muted">لا دفعات مسجلة بعد.</p>')
     + (data.visits.length ? '<h2 style="margin-top:12px">الزيارات</h2>' + data.visits.map(v =>
       '<div class="invoice"><div class="row"><span>' + v.outcome + '</span><span class="muted">' + String(v.at).slice(0, 10) + '</span></div></div>').join('') : '');
@@ -516,12 +552,39 @@ async function loadSummary() {
     el('sumOpen').textContent = d.open_invoices;
     el('sumMethods').textContent = 'نقدي ' + money(d.by_method.cash) + ' · شيك ' + money(d.by_method.cheque)
       + ' · تحويل ' + money(d.by_method.transfer) + ' · محفظة ' + money(d.by_method.wallet);
-    el('sumWorst').innerHTML = d.worst_debtors.map(w => '<div class="invoice"><div class="row"><span>' + escapeHtml(w.name)
+    el('sumWorst').innerHTML = d.worst_debtors.map(w => '<div class="invoice"><div class="row"><span data-raw>' + escapeHtml(w.name)
       + '</span><span class="amount">' + money(w.outstanding) + '</span></div><div class="meta">' + w.bucket + '</div></div>').join('')
       || '<p class="muted">لا مديونيات.</p>';
-    el('sumReps').innerHTML = d.reps.map(r2 => '<div class="invoice"><div class="row"><span>' + escapeHtml(r2.name)
+    el('sumReps').innerHTML = d.reps.map(r2 => '<div class="invoice"><div class="row"><span data-raw>' + escapeHtml(r2.name)
       + '</span><span>' + money(r2.collected) + '</span></div><div class="meta">' + r2.payments + ' دفعة</div></div>').join('');
   } catch (e) { banner('تعذر تحميل الملخص', 'bad'); }
+}
+
+/* ---------- the trial session ---------- */
+/* A visitor arrives with a session cookie and no account: the app signs in as that session's own
+   collector, so every screen works on their own seeded book. Nothing to install, nothing to type. */
+function inTrial() { return document.body.dataset.trial === "1"; }
+async function trialSignIn() {
+  if (!inTrial()) return false;
+  try {
+    const r = await fetch('/api/demo/session');
+    if (!r.ok) return false;
+    const data = await r.json();
+    state.token = data.token; state.rep = data.rep;
+    localStorage.setItem('tahsil.token', state.token);
+    localStorage.setItem('tahsil.rep', JSON.stringify(state.rep));
+    el('trialbar').classList.remove('hidden');
+    return true;
+  } catch (e) { return false; }
+}
+async function startOver() {
+  try {
+    const r = await fetch('/api/demo/reset', { method: 'POST' });
+    if (!r.ok) { banner('تعذر بدء كتاب جديد', 'bad'); return; }
+    await refreshQueueBadge();
+    banner('كتاب جديد جاهز', 'ok');
+    go('route');
+  } catch (e) { banner('لا يوجد اتصال', 'offline'); }
 }
 
 /* ---------- boot ---------- */
@@ -535,6 +598,7 @@ async function boot() {
   window.addEventListener('online', () => { banner('عاد الاتصال: تتم المزامنة', 'ok'); syncNow(); });
   window.addEventListener('offline', () => banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline'));
   if (!navigator.onLine) banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline');
+  if (!state.token) await trialSignIn();
   if (state.token) {
     el('whoami').textContent = (state.rep ? state.rep.name : '') + (state.rep && state.rep.role === 'manager' ? ' · مدير' : '');
     go('route');
@@ -558,6 +622,12 @@ boot();
 "تطبيق التحصيل الميداني": "Field collection app",
 "مزامنة": "Sync",
 "تسجيل الدخول": "Sign in",
+"جلسة تجريبية": "Trial session",
+"· كتابك الخاص، لا يمسّ كتاب أحد": "· your own book, no one else's",
+"ابدأ من جديد": "Start over",
+"كتاب جديد جاهز": "A fresh book is ready",
+"تعذر بدء كتاب جديد": "Could not start a fresh book",
+"Trial collector · مدير": "Trial collector · manager",
 "أدخل كود المندوب الذي أعطاه لك المدير. يعمل التطبيق بعدها بدون إنترنت.": "Enter the collector code your manager gave you. The app works offline from then on.",
 "كود المندوب": "Collector code",
 "دخول": "Sign in",
@@ -576,9 +646,37 @@ boot();
 "شيك": "Cheque",
 "تحويل": "Transfer",
 "محفظة إلكترونية": "Mobile wallet",
+"محفظة": "Wallet",
+"متأخر": "Overdue",
+"يوم": "days",
+"غير مستحق بعد": "Not due yet",
+"فاتورة مفتوحة": "open invoices",
+"فاتورة": "invoice",
+"إجمالي": "total",
+"متبقي": "remaining",
+"استحقاق": "due",
+"دفعة": "payments",
+"دفعات": "payments",
+"آخر الحركة": "Latest activity",
+"الزيارات": "Visits",
+"لا دفعات مسجلة بعد.": "No payments recorded yet.",
+"لا فواتير مفتوحة": "No open invoices",
+"لا مديونيات.": "No debts.",
+"لا توجد مديونيات اليوم.": "No debts today.",
+"لا شيء ينتظر المزامنة.": "Nothing is waiting to sync.",
+"لا شيء ينتظر المزامنة": "Nothing is waiting to sync",
+"لم يتم السماح بالموقع: ستُسجل الدفعة بدونه.": "Location not allowed: the payment is recorded without it.",
+"لم يتم السماح بالموقع: ستُسجل الدفعة بدونه": "Location not allowed: the payment is recorded without it",
+"الموقع:": "Location:",
+"لا توجد فاتورة مفتوحة": "No open invoice",
+"الملخص يحتاج حساب مدير": "The summary needs a manager account",
 "ملاحظة": "Note",
 "صورة الإيصال (اختياري)": "Receipt photo (optional)",
 "تسجيل الدفعة": "Record the payment",
+"تم تسجيل الدفعة على الخادم": "Payment recorded on the server",
+"بدون اتصال: الدفعة محفوظة على الجهاز وستُرسل تلقائياً": "Offline: the payment is saved on this device and will be sent automatically",
+"تم تسجيل الزيارة": "Visit recorded",
+"بدون اتصال: الزيارة محفوظة على الجهاز": "Offline: the visit is saved on this device",
 "زيارة بدون دفع": "Visit without payment",
 "وعد بالدفع": "Promise to pay",
 "رفض": "Refused",

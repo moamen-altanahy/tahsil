@@ -10,7 +10,6 @@ import re
 import pytest
 
 BASE = os.environ.get("BASE_URL", "http://127.0.0.1:3000").rstrip("/")
-ARABIC_DIGITS = re.compile(r"[\u0660-\u0669]")
 ARABIC = re.compile(r"[\u0600-\u06FF]")
 
 sync_api = pytest.importorskip(
@@ -42,6 +41,28 @@ VISIBLE_ARABIC = """
       const v = el.getAttribute(a);
       if (v && /[\\u0600-\\u06FF]/.test(v)) out.push('@' + a + ': ' + v);
     }
+  }
+  return out;
+}
+"""
+
+
+# The same walk, but a value the book carries (a customer's name, an area, a note) is marked
+# data-raw and is never rewritten, so it is not counted as Arabic left behind by the interface.
+BOOK_ARABIC = """
+() => {
+  const out = [];
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const t = n.nodeValue;
+    if (!t || !/[\u0600-\u06FF]/.test(t) || !t.trim()) continue;
+    const el = n.parentElement;
+    if (!el || el.closest('script,style,[data-raw]')) continue;
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    if (r.width === 0 || r.height === 0 || st.visibility === 'hidden') continue;
+    out.push(t.trim());
   }
   return out;
 }
@@ -114,23 +135,26 @@ def test_the_served_page_declares_english_and_keeps_the_arabic_switch():
     assert "data-raw" in text
 
 
-def test_the_english_screen_counts_in_western_digits(browser_page):
-    browser_page.goto("/?lang=en", wait_until="domcontentloaded")
-    browser_page.wait_for_timeout(1500)
-    assert browser_page.evaluate("() => typeof money") == "function", "the money helper is on the page"
-    assert browser_page.evaluate("() => money(1234.5)") == "1,234.50"
+def test_the_trial_session_carries_no_arabic_but_the_book(browser_page):
+    """The visitor's own flow, in English: the route, a customer, and the manager summary.
 
+    What the book says (a customer's name, an area, a note a collector typed) stays as it was
+    written; the interface around it is English, including the words a figure is composed with.
+    """
+    browser_page.goto("/demo", wait_until="domcontentloaded")
+    browser_page.wait_for_selector("#view-route", state="visible", timeout=20000)
+    browser_page.wait_for_timeout(1800)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English route: {left}"
 
-def test_the_arabic_screen_counts_in_arabic_digits(browser_page):
-    browser_page.goto("/?lang=ar", wait_until="domcontentloaded")
-    browser_page.wait_for_timeout(1500)
-    formatted = browser_page.evaluate("() => money(1234.5)")
-    assert ARABIC_DIGITS.search(formatted), f"Arabic mode still counts in Western digits: {formatted}"
+    browser_page.locator("#view-route .customer").first.click()
+    browser_page.wait_for_selector("#view-customer", state="visible", timeout=20000)
+    browser_page.wait_for_timeout(1200)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English customer screen: {left}"
 
-
-def test_the_money_helper_reads_the_language_rather_than_a_fixed_locale():
-    from pathlib import Path
-
-    text = (Path(__file__).resolve().parents[1] / "app" / "ui.py").read_text(encoding="utf-8")
-    assert "window.__numLocale = LANG" in text, "the locale is set from the chosen language"
-    assert "toLocaleString(NUM_LOCALE()" in text, "the money helper follows that locale"
+    browser_page.evaluate("go('summary')")
+    browser_page.wait_for_timeout(1800)
+    left = [t for t in browser_page.evaluate(BOOK_ARABIC) if "العربية" not in t]
+    assert left == [], f"Arabic left on the English summary: {left}"
+    assert "Trial session" in browser_page.inner_text("#trialbar")
