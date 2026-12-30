@@ -30,7 +30,11 @@ class Database:
         return con
 
     def _sql(self, sql):
-        return sql.replace("?", "%s") if self.pg else sql
+        if self.pg:
+            return sql.replace("?", "%s")
+        # A trial session and the real book are told apart by `demo_id IS NOT DISTINCT FROM ?`, which
+        # SQLite only learned in 3.39; `IS` is the same comparison there and has always been there.
+        return sql.replace("IS NOT DISTINCT FROM ?", "IS ?")
 
     def query(self, sql, params=()):
         con = self._connect()
@@ -89,7 +93,8 @@ SCHEMA = [
         name TEXT NOT NULL,
         phone TEXT,
         role TEXT NOT NULL DEFAULT 'collector',
-        active INTEGER NOT NULL DEFAULT 1
+        active INTEGER NOT NULL DEFAULT 1,
+        demo_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS customers (
         id TEXT PRIMARY KEY,
@@ -98,7 +103,8 @@ SCHEMA = [
         area TEXT,
         lat REAL,
         lon REAL,
-        terms_days INTEGER NOT NULL DEFAULT 30
+        terms_days INTEGER NOT NULL DEFAULT 30,
+        demo_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS invoices (
         id TEXT PRIMARY KEY,
@@ -107,7 +113,8 @@ SCHEMA = [
         issued_on TEXT NOT NULL,
         due_on TEXT NOT NULL,
         total REAL NOT NULL,
-        paid REAL NOT NULL DEFAULT 0
+        paid REAL NOT NULL DEFAULT 0,
+        demo_id TEXT
     )""",
     # client_uuid is what the phone generates once per payment, so a retry after a dropped
     # connection lands on the same row instead of collecting the money twice.
@@ -125,7 +132,8 @@ SCHEMA = [
         lon REAL,
         captured_at TEXT,
         recorded_at TEXT NOT NULL,
-        device TEXT
+        device TEXT,
+        demo_id TEXT
     )""",
     """CREATE TABLE IF NOT EXISTS visits (
         id TEXT PRIMARY KEY,
@@ -137,13 +145,22 @@ SCHEMA = [
         lat REAL,
         lon REAL,
         at TEXT NOT NULL,
-        recorded_at TEXT NOT NULL
+        recorded_at TEXT NOT NULL,
+        demo_id TEXT
     )""",
     """CREATE INDEX IF NOT EXISTS invoices_customer_idx ON invoices (customer_id, due_on)""",
     """CREATE INDEX IF NOT EXISTS invoices_due_idx ON invoices (due_on)""",
     """CREATE INDEX IF NOT EXISTS payments_customer_idx ON payments (customer_id, recorded_at)""",
     """CREATE INDEX IF NOT EXISTS payments_rep_idx ON payments (rep_id, recorded_at)""",
     """CREATE INDEX IF NOT EXISTS visits_customer_idx ON visits (customer_id, at)""",
+    # A trial session: the id a visitor's cookie carries, when it expires, and how many writes it
+    # has spent. app/demo.py owns every row here.
+    """CREATE TABLE IF NOT EXISTS demo_sessions (
+        id TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL,
+        expires_at TEXT NOT NULL,
+        writes INTEGER NOT NULL DEFAULT 0
+    )""",
 ]
 
 
