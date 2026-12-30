@@ -147,7 +147,10 @@ def test_the_audit_log_is_for_the_manager_and_names_the_actor(client, rep, manag
 def test_the_app_shell_and_the_manifest_are_served(client):
     page = client.get("/")
     assert page.status_code == 200
-    assert "Tahsil" in page.text and 'dir="rtl"' in page.text
+    # The app shell opens in English, and the Arabic it was written in is still in the document
+    # behind the switch, so the Arabic mode is served, not lost.
+    assert "Tahsil" in page.text and 'dir="ltr"' in page.text
+    assert "btn-lang" in page.text and "تسجيل الدخول" in page.text
     manifest = client.get("/manifest.webmanifest")
     assert manifest.status_code == 200
     assert manifest.json()["display"] == "standalone"

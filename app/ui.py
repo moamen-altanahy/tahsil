@@ -7,12 +7,12 @@ records goes into a queue on the device until the server confirms it.
 from __future__ import annotations
 
 PAGE = r"""<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0d6b4f">
-<title>Tahsil - تحصيل</title>
+<title>Tahsil</title>
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
@@ -48,6 +48,10 @@ PAGE = r"""<!doctype html>
   .customer{background:var(--card); border:1px solid var(--line); border-radius:var(--radius);
     padding:12px 14px; margin-bottom:10px; display:flex; flex-direction:column; gap:6px}
   .customer .top{display:flex; justify-content:space-between; align-items:baseline; gap:8px}
+  html[dir="ltr"] th, html[dir="ltr"] td{text-align:left}
+  .langswitch{position:fixed; inset-inline-end:12px; top:12px; z-index:999; background:rgba(13,107,79,.92); color:#fff;
+    border:1px solid rgba(255,255,255,.5); border-radius:999px; padding:7px 13px; font:600 12.5px/1 "Segoe UI",Tahoma,sans-serif; cursor:pointer}
+  .langswitch:hover{background:#0d6b4f}
   .customer .name{font-weight:700; font-size:16px}
   .customer .amount{font-weight:700; color:var(--bad); white-space:nowrap}
   .chip{font-size:12px; padding:3px 8px; border-radius:999px; background:var(--brand-soft); color:var(--brand)}
@@ -325,7 +329,7 @@ function renderRoute(data, fromCache) {
       ? '<span class="chip ' + (c.days_overdue > 60 ? 'late' : 'warn') + '">متأخر ' + c.days_overdue + ' يوم</span>'
       : '<span class="chip">غير مستحق بعد</span>';
     return '<div class="customer" onclick="openCustomer(\'' + c.customer.id + '\')">'
-      + '<div class="top"><span class="name">' + escapeHtml(c.customer.name) + '</span>'
+      + '<div class="top"><span class="name" data-raw>' + escapeHtml(c.customer.name) + '</span>'
       + '<span class="amount">' + money(c.outstanding) + '</span></div>'
       + '<div class="row"><span class="muted">' + (c.customer.area || '') + ' · ' + c.invoices + ' فاتورة</span>' + chip + '</div>'
       + '</div>';
@@ -541,6 +545,169 @@ async function boot() {
 }
 boot();
 </script>
+<script>
+/* The interface opens in English; Arabic is one click away and is the original text of every string.
+   Whole phrases only, so a customer name or a note a collector typed is never rewritten. */
+(function(){
+  var EN = {
+"Tahsil · تحصيل": "Tahsil",
+"Tahsil - تحصيل": "Tahsil",
+"Tahsil - جولة سريعة": "Tahsil - a quick tour",
+"تطبيق التحصيل الميداني": "Field collection app",
+"مزامنة": "Sync",
+"تسجيل الدخول": "Sign in",
+"أدخل كود المندوب الذي أعطاه لك المدير. يعمل التطبيق بعدها بدون إنترنت.": "Enter the collector code your manager gave you. The app works offline from then on.",
+"كود المندوب": "Collector code",
+"دخول": "Sign in",
+"للتجربة:": "To try it:",
+"مندوب، و": "a collector, and",
+"مدير.": "a manager.",
+"خط سير اليوم": "Today's route",
+"عملاء مستحقون": "customers with a balance",
+"إجمالي المستحق": "Total due",
+"→ رجوع للخط": "→ Back to the route",
+"تسجيل تحصيل": "Record a collection",
+"الفاتورة": "Invoice",
+"المبلغ": "Amount",
+"طريقة الدفع": "Payment method",
+"نقدي": "Cash",
+"شيك": "Cheque",
+"تحويل": "Transfer",
+"محفظة إلكترونية": "Mobile wallet",
+"ملاحظة": "Note",
+"صورة الإيصال (اختياري)": "Receipt photo (optional)",
+"تسجيل الدفعة": "Record the payment",
+"زيارة بدون دفع": "Visit without payment",
+"وعد بالدفع": "Promise to pay",
+"رفض": "Refused",
+"غير موجود": "Not there",
+"مغلق": "Closed",
+"تسجيل الزيارة": "Record the visit",
+"ما ينتظر المزامنة": "Waiting to sync",
+"كل ما سجلته على الجهاز ولم يؤكده الخادم بعد. يبقى هنا حتى يوصل الإنترنت، ولا يضيع بإغلاق التطبيق.": "Everything you recorded on the device that the server has not confirmed yet. It stays here until the connection returns, and closing the app does not lose it.",
+"مزامنة الآن": "Sync now",
+"ملخص المدير": "Manager summary",
+"محصّل اليوم": "Collected today",
+"عدد الدفعات": "Number of payments",
+"فواتير مفتوحة": "Open invoices",
+"أعلى المديونيات": "Largest debts",
+"المحصّلون": "Collectors",
+"صفحة الحالة": "Status page",
+"الخط": "Route",
+"المزامنة": "Sync",
+"الملخص": "Summary",
+"اختياري": "optional",
+"تطبيق المندوب الذي يحصّل الفواتير في الشارع، ويعمل عندما لا يوجد إنترنت.": "The collector's app for collecting invoices in the street, working when there is no internet.",
+"الصباح: خط سير مرتب": "Morning: a route in order",
+"يفتح المندوب التطبيق فيجد كل عميل عليه مبلغ، مرتباً بقدم الدين أولاً ثم بالمبلغ. لا يبحث في كشف، ولا يقرر من يزور أولاً من ذاكرته.": "The collector opens the app and finds every customer who owes money, oldest debt first and then by amount. No hunting through a sheet, and no deciding from memory who to visit first.",
+"في المحل: دفعة في ثلاث ثوانٍ": "In the shop: a payment in three seconds",
+"يفتح العميل، يختار الفاتورة، يكتب المبلغ، ويصوّر الإيصال بالكاميرا إن أراد. الإيصال النصي جاهز للمشاركة مع العميل في نفس اللحظة.": "Open the customer, pick the invoice, type the amount, and photograph the receipt with the camera if you want. A text receipt is ready to share with the customer at that moment.",
+"في الشارع بدون شبكة": "In the street, with no network",
+"لو النت مقطوع، الدفعة تُحفظ على الجهاز وتظهر في قائمة «ما ينتظر المزامنة». أول ما يرجع الاتصال تُرسل وحدها. كل دفعة تحمل معرّفاً واحداً، فإعادة الإرسال لا تحسب المبلغ مرتين.": "If the network drops, the payment is saved on the device and appears under \"waiting to sync\". The moment the connection returns it is sent on its own. Every payment carries one identifier, so a resend never counts the amount twice.",
+"آخر النهار: شاشة المدير": "End of day: the manager's screen",
+"محصّل اليوم بطريقة الدفع، إجمالي المستحق، أعلى المديونيات، أداء كل مندوب، وسجل تدقيق بكل عملية: من فعلها، من أي IP، وتحت أي رقم طلب.": "Collected today by payment method, total due, the largest debts, how each collector did, and an audit log of every action: who did it, from which IP, under which request id.",
+"افتح التطبيق": "Open the app",
+"للتجربة: كود المندوب": "To try it: the collector code",
+"وكود المدير": "and the manager code",
+". البيانات تجريبية بالكامل.   التطبيق يُثبَّت على الشاشة من المتصفح، ويعمل بدون إنترنت، ويستخدم الكاميرا والموقع. وهو تطبيق ويب قابل للتثبيت (PWA) وليس نسخة من متجر التطبيقات.": ". All data is demo data. The app installs to the home screen from the browser, works offline, and uses the camera and location. It is an installable web app (PWA), not a copy from an app store."
+};
+  var KEYS = Object.keys(EN).sort(function(a,b){ return b.length - a.length; });
+  var AR_LETTER = /[ء-ي]/;
+  function tr(s){
+    var res = "", i = 0;
+    while (i < s.length){
+      var hit = null;
+      for (var k = 0; k < KEYS.length; k++){
+        var key = KEYS[k];
+        if (s.startsWith(key, i)){
+          var before = i > 0 ? s.charAt(i - 1) : "";
+          var after = s.charAt(i + key.length);
+          if (!AR_LETTER.test(before) && !AR_LETTER.test(after)){ hit = key; break; }
+        }
+      }
+      if (hit){ res += EN[hit]; i += hit.length; } else { res += s.charAt(i); i++; }
+    }
+    return res;
+  }
+  var FLAT = {};
+  Object.keys(EN).forEach(function(k){ FLAT[k.replace(/\s+/g, " ").trim()] = EN[k]; });
+  function trFlat(s){
+    var flat = s.replace(/\s+/g, " ").trim();
+    if (FLAT[flat] !== undefined) return FLAT[flat];
+    return tr(flat);
+  }
+  function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
+  var q = new URLSearchParams(location.search).get("lang");
+  var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
+  if (LANG !== "ar") LANG = "en";
+  if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
+  window.TAHSIL_LANG = LANG;
+  var AR_TITLE = document.title === "Tahsil" ? "Tahsil - تحصيل" : "Tahsil - جولة سريعة";
+  var EN_TITLE = document.title === "Tahsil" ? "Tahsil" : "Tahsil - a quick tour";
+
+  function translateDom(){
+    if (LANG !== "en" || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())){
+      var p = n.parentNode;
+      if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE") continue;
+      if (p.closest && p.closest("[data-raw]")) continue;
+      var t = n.nodeValue;
+      if (t && /[؀-ۿ]/.test(t)){
+        var wide = /\s{2,}|\n/.test(t);
+        var e = wide ? trFlat(t) : tr(t);
+        if (e === t) e = wide ? tr(t) : trFlat(t);
+        if (e !== t) n.nodeValue = e;
+      }
+    }
+    var els = document.body.querySelectorAll("*");
+    for (var i = 0; i < els.length; i++){
+      if (els[i].closest && els[i].closest("[data-raw]")) continue;
+      var at = els[i].attributes;
+      for (var j = 0; j < at.length; j++){
+        var a = at[j];
+        if (/^(placeholder|title|aria-label|alt)$/.test(a.name) && /[؀-ۿ]/.test(a.value)){
+          var v = tr(a.value);
+          if (v !== a.value) a.value = v;
+        }
+      }
+    }
+  }
+  var busy = false, timer = null;
+  function run(){
+    if (LANG !== "en" || busy) return;
+    busy = true;
+    try { translateDom(); } finally { setTimeout(function(){ busy = false; }, 0); }
+  }
+  function later(){ if (timer) clearTimeout(timer); timer = setTimeout(run, 20); }
+  function paint(){
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+    document.title = LANG === "ar" ? AR_TITLE : EN_TITLE;
+    var b = document.getElementById("btn-lang");
+    if (b){
+      b.textContent = LANG === "ar" ? "English" : "العربية";
+      b.setAttribute("aria-label", LANG === "ar" ? "Switch the interface to English" : "Switch the interface to Arabic");
+    }
+  }
+  function start(){
+    if (!document.getElementById("btn-lang")){
+      var b = document.createElement("button");
+      b.id = "btn-lang"; b.type = "button"; b.className = "langswitch";
+      b.addEventListener("click", function(){
+        var next = LANG === "ar" ? "en" : "ar";
+        document.cookie = "tahsil_lang=" + next + ";path=/;max-age=31536000;samesite=lax";
+        location.href = location.pathname + "?lang=" + next;
+      });
+      document.body.appendChild(b);
+    }
+    paint();
+    run();
+    if (window.MutationObserver) new MutationObserver(later).observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["placeholder","title","aria-label"]});
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 """
@@ -622,11 +789,11 @@ ICON = r"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="i
 """
 
 DEMO = r"""<!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tahsil - جولة سريعة</title>
+<title>Tahsil - a quick tour</title>
 <style>
   body{margin:0;background:#f6f8f7;color:#10231c;font-family:"Segoe UI",Tahoma,system-ui,sans-serif;line-height:1.7}
   main{max-width:760px;margin:0 auto;padding:24px 18px 48px}
@@ -662,6 +829,169 @@ DEMO = r"""<!doctype html>
   <p class="note">للتجربة: كود المندوب <code>R-1042</code> وكود المدير <code>M-1000</code>. البيانات تجريبية بالكامل.
   التطبيق يُثبَّت على الشاشة من المتصفح، ويعمل بدون إنترنت، ويستخدم الكاميرا والموقع. وهو تطبيق ويب قابل للتثبيت (PWA) وليس نسخة من متجر التطبيقات.</p>
 </main>
+<script>
+/* The interface opens in English; Arabic is one click away and is the original text of every string.
+   Whole phrases only, so a customer name or a note a collector typed is never rewritten. */
+(function(){
+  var EN = {
+"Tahsil · تحصيل": "Tahsil",
+"Tahsil - تحصيل": "Tahsil",
+"Tahsil - جولة سريعة": "Tahsil - a quick tour",
+"تطبيق التحصيل الميداني": "Field collection app",
+"مزامنة": "Sync",
+"تسجيل الدخول": "Sign in",
+"أدخل كود المندوب الذي أعطاه لك المدير. يعمل التطبيق بعدها بدون إنترنت.": "Enter the collector code your manager gave you. The app works offline from then on.",
+"كود المندوب": "Collector code",
+"دخول": "Sign in",
+"للتجربة:": "To try it:",
+"مندوب، و": "a collector, and",
+"مدير.": "a manager.",
+"خط سير اليوم": "Today's route",
+"عملاء مستحقون": "customers with a balance",
+"إجمالي المستحق": "Total due",
+"→ رجوع للخط": "→ Back to the route",
+"تسجيل تحصيل": "Record a collection",
+"الفاتورة": "Invoice",
+"المبلغ": "Amount",
+"طريقة الدفع": "Payment method",
+"نقدي": "Cash",
+"شيك": "Cheque",
+"تحويل": "Transfer",
+"محفظة إلكترونية": "Mobile wallet",
+"ملاحظة": "Note",
+"صورة الإيصال (اختياري)": "Receipt photo (optional)",
+"تسجيل الدفعة": "Record the payment",
+"زيارة بدون دفع": "Visit without payment",
+"وعد بالدفع": "Promise to pay",
+"رفض": "Refused",
+"غير موجود": "Not there",
+"مغلق": "Closed",
+"تسجيل الزيارة": "Record the visit",
+"ما ينتظر المزامنة": "Waiting to sync",
+"كل ما سجلته على الجهاز ولم يؤكده الخادم بعد. يبقى هنا حتى يوصل الإنترنت، ولا يضيع بإغلاق التطبيق.": "Everything you recorded on the device that the server has not confirmed yet. It stays here until the connection returns, and closing the app does not lose it.",
+"مزامنة الآن": "Sync now",
+"ملخص المدير": "Manager summary",
+"محصّل اليوم": "Collected today",
+"عدد الدفعات": "Number of payments",
+"فواتير مفتوحة": "Open invoices",
+"أعلى المديونيات": "Largest debts",
+"المحصّلون": "Collectors",
+"صفحة الحالة": "Status page",
+"الخط": "Route",
+"المزامنة": "Sync",
+"الملخص": "Summary",
+"اختياري": "optional",
+"تطبيق المندوب الذي يحصّل الفواتير في الشارع، ويعمل عندما لا يوجد إنترنت.": "The collector's app for collecting invoices in the street, working when there is no internet.",
+"الصباح: خط سير مرتب": "Morning: a route in order",
+"يفتح المندوب التطبيق فيجد كل عميل عليه مبلغ، مرتباً بقدم الدين أولاً ثم بالمبلغ. لا يبحث في كشف، ولا يقرر من يزور أولاً من ذاكرته.": "The collector opens the app and finds every customer who owes money, oldest debt first and then by amount. No hunting through a sheet, and no deciding from memory who to visit first.",
+"في المحل: دفعة في ثلاث ثوانٍ": "In the shop: a payment in three seconds",
+"يفتح العميل، يختار الفاتورة، يكتب المبلغ، ويصوّر الإيصال بالكاميرا إن أراد. الإيصال النصي جاهز للمشاركة مع العميل في نفس اللحظة.": "Open the customer, pick the invoice, type the amount, and photograph the receipt with the camera if you want. A text receipt is ready to share with the customer at that moment.",
+"في الشارع بدون شبكة": "In the street, with no network",
+"لو النت مقطوع، الدفعة تُحفظ على الجهاز وتظهر في قائمة «ما ينتظر المزامنة». أول ما يرجع الاتصال تُرسل وحدها. كل دفعة تحمل معرّفاً واحداً، فإعادة الإرسال لا تحسب المبلغ مرتين.": "If the network drops, the payment is saved on the device and appears under \"waiting to sync\". The moment the connection returns it is sent on its own. Every payment carries one identifier, so a resend never counts the amount twice.",
+"آخر النهار: شاشة المدير": "End of day: the manager's screen",
+"محصّل اليوم بطريقة الدفع، إجمالي المستحق، أعلى المديونيات، أداء كل مندوب، وسجل تدقيق بكل عملية: من فعلها، من أي IP، وتحت أي رقم طلب.": "Collected today by payment method, total due, the largest debts, how each collector did, and an audit log of every action: who did it, from which IP, under which request id.",
+"افتح التطبيق": "Open the app",
+"للتجربة: كود المندوب": "To try it: the collector code",
+"وكود المدير": "and the manager code",
+". البيانات تجريبية بالكامل.   التطبيق يُثبَّت على الشاشة من المتصفح، ويعمل بدون إنترنت، ويستخدم الكاميرا والموقع. وهو تطبيق ويب قابل للتثبيت (PWA) وليس نسخة من متجر التطبيقات.": ". All data is demo data. The app installs to the home screen from the browser, works offline, and uses the camera and location. It is an installable web app (PWA), not a copy from an app store."
+};
+  var KEYS = Object.keys(EN).sort(function(a,b){ return b.length - a.length; });
+  var AR_LETTER = /[ء-ي]/;
+  function tr(s){
+    var res = "", i = 0;
+    while (i < s.length){
+      var hit = null;
+      for (var k = 0; k < KEYS.length; k++){
+        var key = KEYS[k];
+        if (s.startsWith(key, i)){
+          var before = i > 0 ? s.charAt(i - 1) : "";
+          var after = s.charAt(i + key.length);
+          if (!AR_LETTER.test(before) && !AR_LETTER.test(after)){ hit = key; break; }
+        }
+      }
+      if (hit){ res += EN[hit]; i += hit.length; } else { res += s.charAt(i); i++; }
+    }
+    return res;
+  }
+  var FLAT = {};
+  Object.keys(EN).forEach(function(k){ FLAT[k.replace(/\s+/g, " ").trim()] = EN[k]; });
+  function trFlat(s){
+    var flat = s.replace(/\s+/g, " ").trim();
+    if (FLAT[flat] !== undefined) return FLAT[flat];
+    return tr(flat);
+  }
+  function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
+  var q = new URLSearchParams(location.search).get("lang");
+  var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
+  if (LANG !== "ar") LANG = "en";
+  if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
+  window.TAHSIL_LANG = LANG;
+  var AR_TITLE = document.title === "Tahsil" ? "Tahsil - تحصيل" : "Tahsil - جولة سريعة";
+  var EN_TITLE = document.title === "Tahsil" ? "Tahsil" : "Tahsil - a quick tour";
+
+  function translateDom(){
+    if (LANG !== "en" || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())){
+      var p = n.parentNode;
+      if (!p || p.nodeName === "SCRIPT" || p.nodeName === "STYLE") continue;
+      if (p.closest && p.closest("[data-raw]")) continue;
+      var t = n.nodeValue;
+      if (t && /[؀-ۿ]/.test(t)){
+        var wide = /\s{2,}|\n/.test(t);
+        var e = wide ? trFlat(t) : tr(t);
+        if (e === t) e = wide ? tr(t) : trFlat(t);
+        if (e !== t) n.nodeValue = e;
+      }
+    }
+    var els = document.body.querySelectorAll("*");
+    for (var i = 0; i < els.length; i++){
+      if (els[i].closest && els[i].closest("[data-raw]")) continue;
+      var at = els[i].attributes;
+      for (var j = 0; j < at.length; j++){
+        var a = at[j];
+        if (/^(placeholder|title|aria-label|alt)$/.test(a.name) && /[؀-ۿ]/.test(a.value)){
+          var v = tr(a.value);
+          if (v !== a.value) a.value = v;
+        }
+      }
+    }
+  }
+  var busy = false, timer = null;
+  function run(){
+    if (LANG !== "en" || busy) return;
+    busy = true;
+    try { translateDom(); } finally { setTimeout(function(){ busy = false; }, 0); }
+  }
+  function later(){ if (timer) clearTimeout(timer); timer = setTimeout(run, 20); }
+  function paint(){
+    document.documentElement.lang = LANG;
+    document.documentElement.dir = LANG === "ar" ? "rtl" : "ltr";
+    document.title = LANG === "ar" ? AR_TITLE : EN_TITLE;
+    var b = document.getElementById("btn-lang");
+    if (b){
+      b.textContent = LANG === "ar" ? "English" : "العربية";
+      b.setAttribute("aria-label", LANG === "ar" ? "Switch the interface to English" : "Switch the interface to Arabic");
+    }
+  }
+  function start(){
+    if (!document.getElementById("btn-lang")){
+      var b = document.createElement("button");
+      b.id = "btn-lang"; b.type = "button"; b.className = "langswitch";
+      b.addEventListener("click", function(){
+        var next = LANG === "ar" ? "en" : "ar";
+        document.cookie = "tahsil_lang=" + next + ";path=/;max-age=31536000;samesite=lax";
+        location.href = location.pathname + "?lang=" + next;
+      });
+      document.body.appendChild(b);
+    }
+    paint();
+    run();
+    if (window.MutationObserver) new MutationObserver(later).observe(document.body, {childList:true, subtree:true, characterData:true, attributes:true, attributeFilter:["placeholder","title","aria-label"]});
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
+</script>
 </body>
 </html>
 """
