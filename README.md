@@ -6,7 +6,7 @@ payments at the customer's counter: amount, method, a photo of the receipt from 
 GPS point where it happened. It keeps working with no signal, and syncs when the phone is back
 online. The manager gets the day's collections by method, the worst debtors, and an audit trail.
 
-- Live: https://tahsil-nine.vercel.app (app) · /demo (four-step walkthrough) · /status (the nine sections)
+- Live: https://tahsil-nine.vercel.app (app) · /demo (a trial session on the visitor's own book) · /walkthrough (the four-step tour) · /status (the nine sections)
 - Staging: https://tahsil-staging.vercel.app - the same commit as production, on its own database
 - API docs: /docs
 - Sign in for a look: rep code `R-1042`, manager code `M-1000`
@@ -34,7 +34,7 @@ collecting it twice.
 | 6 | Structured logs, health with a database check, a restore drill | `app/portfolio_kit.py`, `scripts/backup-restore-drill.mjs` |
 | 7 | Architecture, decisions, runbook, API docs, case study | `docs/` |
 | 8 | A seeded book with every aging bucket and the cases that break naive code | `app/seed.py` |
-| 9 | A walkthrough and a case study | `/demo`, `docs/CASE-STUDY.md` |
+| 9 | A walkthrough and a case study | `/demo` (a trial session), `/walkthrough`, `docs/CASE-STUDY.md` |
 
 ## Run it locally
 
@@ -64,7 +64,7 @@ missing `DATABASE_URL` is a hard error rather than a silent fallback to a file t
 app/db.py            the database layer and the schema (SQLite locally, Postgres deployed)
 app/logic.py         the money and aging rules, as pure functions
 app/main.py          the API: auth, route, customer, payments, visits, receipts, summary, audit
-app/ui.py            the phone app, the manifest, the service worker, the icon, the /demo page
+app/ui.py            the phone app, the manifest, the service worker, the icon, /demo and /walkthrough
 app/hardening.py     request id, security headers, one error shape, a write budget
 app/perf.py          server-side timing, published at /api/status
 app/portfolio_kit.py the status page, JSON logs, the error sink and the audit writer

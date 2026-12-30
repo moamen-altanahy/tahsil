@@ -82,9 +82,15 @@ PAGE = r"""<!doctype html>
   .queue-item:last-child{border-bottom:0}
   footer{text-align:center; color:var(--muted); font-size:12px; padding:8px 0 4px}
   a{color:var(--brand)}
+  .trialbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:#0f2a33;color:#d8ecef;border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:13.5px}
+  .trialbar b{font-weight:600}
+  .trialbar button{background:#1d4753;color:#eaf6f8;border:0;border-radius:8px;padding:7px 11px;
+    font:inherit;font-size:13px;cursor:pointer}
+  .trialbar button:hover{background:#276070}
 </style>
 </head>
-<body>
+<body data-trial="0">
 <header>
   <div>
     <h1>Tahsil · تحصيل</h1>
@@ -94,6 +100,10 @@ PAGE = r"""<!doctype html>
 </header>
 
 <main>
+  <div id="trialbar" class="trialbar hidden">
+    <span><b>جلسة تجريبية</b> · كتابك الخاص، لا يمسّ كتاب أحد</span>
+    <button type="button" onclick="startOver()">ابدأ من جديد</button>
+  </div>
   <div id="banner" class="banner hidden"></div>
 
   <!-- sign in -->
@@ -522,6 +532,33 @@ async function loadSummary() {
   } catch (e) { banner('تعذر تحميل الملخص', 'bad'); }
 }
 
+/* ---------- the trial session ---------- */
+/* A visitor arrives with a session cookie and no account: the app signs in as that session's own
+   collector, so every screen works on their own seeded book. Nothing to install, nothing to type. */
+function inTrial() { return document.body.dataset.trial === "1"; }
+async function trialSignIn() {
+  if (!inTrial()) return false;
+  try {
+    const r = await fetch('/api/demo/session');
+    if (!r.ok) return false;
+    const data = await r.json();
+    state.token = data.token; state.rep = data.rep;
+    localStorage.setItem('tahsil.token', state.token);
+    localStorage.setItem('tahsil.rep', JSON.stringify(state.rep));
+    el('trialbar').classList.remove('hidden');
+    return true;
+  } catch (e) { return false; }
+}
+async function startOver() {
+  try {
+    const r = await fetch('/api/demo/reset', { method: 'POST' });
+    if (!r.ok) { banner('تعذر بدء كتاب جديد', 'bad'); return; }
+    await refreshQueueBadge();
+    banner('كتاب جديد جاهز', 'ok');
+    go('route');
+  } catch (e) { banner('لا يوجد اتصال', 'offline'); }
+}
+
 /* ---------- boot ---------- */
 async function boot() {
   await openDb();
@@ -533,6 +570,7 @@ async function boot() {
   window.addEventListener('online', () => { banner('عاد الاتصال: تتم المزامنة', 'ok'); syncNow(); });
   window.addEventListener('offline', () => banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline'));
   if (!navigator.onLine) banner('بدون اتصال: التطبيق يعمل والبيانات تُحفظ على الجهاز', 'offline');
+  if (!state.token) await trialSignIn();
   if (state.token) {
     el('whoami').textContent = (state.rep ? state.rep.name : '') + (state.rep && state.rep.role === 'manager' ? ' · مدير' : '');
     go('route');
@@ -556,6 +594,12 @@ boot();
 "تطبيق التحصيل الميداني": "Field collection app",
 "مزامنة": "Sync",
 "تسجيل الدخول": "Sign in",
+"جلسة تجريبية": "Trial session",
+"· كتابك الخاص، لا يمسّ كتاب أحد": "· your own book, no one else's",
+"ابدأ من جديد": "Start over",
+"كتاب جديد جاهز": "A fresh book is ready",
+"تعذر بدء كتاب جديد": "Could not start a fresh book",
+"Trial collector · مدير": "Trial collector · manager",
 "أدخل كود المندوب الذي أعطاه لك المدير. يعمل التطبيق بعدها بدون إنترنت.": "Enter the collector code your manager gave you. The app works offline from then on.",
 "كود المندوب": "Collector code",
 "دخول": "Sign in",
@@ -577,6 +621,10 @@ boot();
 "ملاحظة": "Note",
 "صورة الإيصال (اختياري)": "Receipt photo (optional)",
 "تسجيل الدفعة": "Record the payment",
+"تم تسجيل الدفعة على الخادم": "Payment recorded on the server",
+"بدون اتصال: الدفعة محفوظة على الجهاز وستُرسل تلقائياً": "Offline: the payment is saved on this device and will be sent automatically",
+"تم تسجيل الزيارة": "Visit recorded",
+"بدون اتصال: الزيارة محفوظة على الجهاز": "Offline: the visit is saved on this device",
 "زيارة بدون دفع": "Visit without payment",
 "وعد بالدفع": "Promise to pay",
 "رفض": "Refused",
