@@ -271,11 +271,6 @@ async function idbGet(store, key) {
 
 /* ---------- small helpers ---------- */
 const el = id => document.getElementById(id);
-<<<<<<< HEAD
-/* Digits follow the language: the English screen reads Western digits, the Arabic one Arabic-Indic. */
-const NUM_LOCALE = () => (window.__numLocale || 'en-US');
-const money = n => Number(n || 0).toLocaleString(NUM_LOCALE(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-=======
 /* The page opens in English, so a figure on it is written in Latin digits; Arabic keeps its own.
    The language is read from the URL and the cookie the switch sets, not from a value that may not
    have run yet when the first screen renders. */
@@ -289,7 +284,6 @@ const isArabic = () => moneyLocale() === 'ar-EG';
 /* A count of invoices, in the page's own language. Written here rather than left to the dictionary:
    "2 invoice" is not English, and the order of the words around a name has to stay put. */
 const invoicesLabel = n => isArabic() ? n + ' فاتورة' : n + (Number(n) === 1 ? ' invoice' : ' invoices');
->>>>>>> 44de640f95a8e22caedaa3f105d838a741355fb3
 function banner(text, kind) {
   const b = el('banner');
   b.textContent = text; b.className = 'banner ' + (kind || 'ok');
@@ -739,7 +733,6 @@ boot();
   function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
   var q = new URLSearchParams(location.search).get("lang");
   var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
-  window.__numLocale = LANG === "ar" ? "ar-EG" : "en-US";
   if (LANG !== "ar") LANG = "en";
   if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
   window.TAHSIL_LANG = LANG;
@@ -1024,7 +1017,6 @@ DEMO = r"""<!doctype html>
   function cookie(n){ var m = document.cookie.match(new RegExp("(?:^|; )" + n + "=([^;]*)")); return m ? decodeURIComponent(m[1]) : ""; }
   var q = new URLSearchParams(location.search).get("lang");
   var LANG = (q || cookie("tahsil_lang") || "en").toLowerCase();
-  window.__numLocale = LANG === "ar" ? "ar-EG" : "en-US";
   if (LANG !== "ar") LANG = "en";
   if (q) document.cookie = "tahsil_lang=" + LANG + ";path=/;max-age=31536000;samesite=lax";
   window.TAHSIL_LANG = LANG;
