@@ -167,6 +167,24 @@ SCHEMA = [
 def init_db(db):
     for statement in SCHEMA:
         db.execute(statement)
+    _ensure_demo_columns(db)
+
+
+# The trial book added a `demo_id` to five tables that already existed in a deployed database.
+# `CREATE TABLE IF NOT EXISTS` leaves an existing table alone, so the column never appeared there
+# and the live app answered 503 with `column "demo_id" does not exist`. This is the same repair
+# every start now makes, idempotently, on both engines.
+DEMO_TABLES = ("reps", "customers", "invoices", "payments", "visits")
+
+
+def _ensure_demo_columns(db):
+    for table in DEMO_TABLES:
+        if getattr(db, "pg", False):
+            db.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS demo_id TEXT")
+            continue
+        columns = [row["name"] for row in db.query(f"PRAGMA table_info({table})")]
+        if "demo_id" not in columns:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN demo_id TEXT")
 
 
 class _Tx:
