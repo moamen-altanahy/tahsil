@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import base64
 import os
+from pathlib import Path
 import uuid
 from datetime import datetime, timezone
 
@@ -82,6 +83,12 @@ app.add_middleware(perf.TimingMiddleware)
 
 
 # ---------------------------------------------------------------- pages and app assets
+
+@app.get("/dashboard", response_class=HTMLResponse)
+def dashboard():
+    """The dashboard built from the star export: one self-contained file, no CDN."""
+    return (Path(__file__).resolve().parent.parent / "dashboard" / "dashboard.html").read_text(encoding="utf-8")
+
 
 @app.get("/", response_class=HTMLResponse)
 def index(request: Request):

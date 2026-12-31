@@ -1,0 +1,82 @@
+{
+  "dim_customers": {
+    "source_table": "customers",
+    "rows": 12,
+    "columns": [
+      "id",
+      "name",
+      "phone",
+      "area",
+      "lat",
+      "lon",
+      "terms_days",
+      "demo_id"
+    ]
+  },
+  "invoices": {
+    "source_table": "invoices",
+    "rows": 16,
+    "columns": [
+      "id",
+      "customer_id",
+      "number",
+      "issued_on",
+      "due_on",
+      "total",
+      "paid",
+      "demo_id"
+    ]
+  },
+  "payments": {
+    "source_table": "payments",
+    "rows": 2,
+    "columns": [
+      "id",
+      "client_uuid",
+      "invoice_id",
+      "customer_id",
+      "rep_id",
+      "amount",
+      "method",
+      "note",
+      "photo",
+      "lat",
+      "lon",
+      "captured_at",
+      "recorded_at",
+      "device",
+      "demo_id"
+    ]
+  },
+  "dim_reps": {
+    "source_table": "reps",
+    "rows": 3,
+    "columns": [
+      "id",
+      "code",
+      "token",
+      "name",
+      "phone",
+      "role",
+      "active",
+      "demo_id"
+    ]
+  },
+  "visits": {
+    "source_table": "visits",
+    "rows": 0,
+    "columns": [
+      "id",
+      "client_uuid",
+      "customer_id",
+      "rep_id",
+      "outcome",
+      "note",
+      "lat",
+      "lon",
+      "at",
+      "recorded_at",
+      "demo_id"
+    ]
+  }
+}

@@ -1,0 +1,141 @@
+{
+  "slug": "tahsil",
+  "title": {
+    "en": "Tahsil: 16 invoices in the field and what came back",
+    "ar": "تحصيل: 16 فاتورة في الميدان واللي رجع منها"
+  },
+  "sub": {
+    "en": "The invoices and payments the collection app holds today, with the customers and the reps carrying them. The visits table in this database is empty, so the page does not show visits.",
+    "ar": "الفواتير والمدفوعات اللي تطبيق التحصيل شايلها دلوقتي، مع العملاء والمناديب. جدول الزيارات في الداتابيز دي فاضي، فالصفحة مش بتعرض زيارات."
+  },
+  "fact": "invoices.csv",
+  "measure": "total",
+  "measure_label": {
+    "en": "invoice value, EGP",
+    "ar": "قيمة الفاتورة، ج.م"
+  },
+  "date_key": "issued_on",
+  "series_by": "date",
+  "series_label": {
+    "en": "invoice value by issue date",
+    "ar": "قيمة الفواتير بتاريخ الإصدار"
+  },
+  "bars": {
+    "dim": "customer_id",
+    "value": "total",
+    "top": 8,
+    "join": {
+      "file": "dim_customers.csv",
+      "on": "id",
+      "label": "name"
+    }
+  },
+  "bars_label": {
+    "en": "invoice value by customer",
+    "ar": "قيمة الفواتير بالعميل"
+  },
+  "slices": {
+    "col": "customer_id",
+    "value": "paid",
+    "join": {
+      "file": "dim_customers.csv",
+      "on": "id",
+      "label": "name"
+    }
+  },
+  "slices_label": {
+    "en": "collected, by customer",
+    "ar": "المحصّل، بالعميل"
+  },
+  "kpis": [
+    {
+      "kind": "count",
+      "of": "id",
+      "label": {
+        "en": "invoices",
+        "ar": "فاتورة"
+      }
+    },
+    {
+      "kind": "sum",
+      "col": "total",
+      "label": {
+        "en": "invoiced, EGP",
+        "ar": "المفوتر، ج.م"
+      }
+    },
+    {
+      "kind": "sum",
+      "col": "paid",
+      "label": {
+        "en": "collected, EGP",
+        "ar": "المحصّل، ج.م"
+      }
+    },
+    {
+      "kind": "mean",
+      "col": "total",
+      "label": {
+        "en": "average invoice, EGP",
+        "ar": "متوسط الفاتورة، ج.م"
+      }
+    },
+    {
+      "kind": "count",
+      "of": "customer_id",
+      "label": {
+        "en": "customers",
+        "ar": "عميل"
+      }
+    }
+  ],
+  "table": {
+    "cols": [
+      "issued_on",
+      "number",
+      "customer_id",
+      "due_on",
+      "total",
+      "paid"
+    ],
+    "sort": "total",
+    "n": 8,
+    "joins": {
+      "customer_id": {
+        "file": "dim_customers.csv",
+        "on": "id",
+        "label": "name"
+      }
+    }
+  },
+  "labels": {
+    "issued_on": {
+      "en": "issued",
+      "ar": "الإصدار"
+    },
+    "number": {
+      "en": "invoice",
+      "ar": "الفاتورة"
+    },
+    "customer_id": {
+      "en": "customer",
+      "ar": "العميل"
+    },
+    "due_on": {
+      "en": "due",
+      "ar": "الاستحقاق"
+    },
+    "total": {
+      "en": "value, EGP",
+      "ar": "القيمة، ج.م"
+    },
+    "paid": {
+      "en": "collected, EGP",
+      "ar": "المحصّل، ج.م"
+    }
+  },
+  "foot": {
+    "en": "",
+    "ar": ""
+  }
+}
