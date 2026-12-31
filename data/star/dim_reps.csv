@@ -1,0 +1,4 @@
+id,code,token,name,phone,role,active,demo_id
+m1000,M-1000,tok-manager-0001,هدى عبد الرحمن,01000000001,manager,1,
+r1042,R-1042,tok-rep-1042,محمود السيد,01000000042,collector,1,
+r1043,R-1043,tok-rep-1043,أميرة فتحي,01000000043,collector,1,

@@ -1,0 +1,3 @@
+id,client_uuid,invoice_id,customer_id,rep_id,amount,method,note,photo,lat,lon,captured_at,recorded_at,device,demo_id
+p-seed-1,seed-0001,i-inv-2455,c-01,r1042,1000.0,cash,دفعة مقدمة,,,,2026-12-31,2026-12-31T09:20:00+00:00,seed,
+p-seed-2,seed-0002,i-inv-2404,c-04,r1043,12000.0,transfer,تحويل بنكي,,,,2026-12-31,2026-12-31T10:05:00+00:00,seed,
