@@ -115,7 +115,7 @@ PAGE = r"""<!doctype html>
       <input id="code" inputmode="text" autocomplete="username" placeholder="R-1042">
       <div style="height:12px"></div>
       <button class="btn" onclick="signIn()">دخول</button>
-      <p class="muted" style="margin-top:10px">للتجربة: <b>R-1042</b> مندوب، و<b>M-1000</b> مدير.</p>
+      <p class="muted" style="margin-top:10px">للتجربة: <b data-raw>R-1042</b> مندوب، و<b data-raw>M-1000</b> مدير.</p>
     </div>
   </section>
 
@@ -768,8 +768,24 @@ boot();
     }
   }
   var busy = false, timer = null;
+  // Arabic counts in Arabic-Indic digits. Amounts go through the formatter with the Arabic locale,
+  // but a counter like the sync badge is written straight into the page, so it stayed Western.
+  // Text marked data-raw is left alone: the collector codes are typed by hand, so they stay Latin.
+  var AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+  function arabicDigits(){
+    if (LANG !== "ar" || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())){
+      var p = n.parentNode, t = n.nodeValue;
+      if (!t || !/[0-9]/.test(t) || !p) continue;
+      if (p.nodeName === "SCRIPT" || p.nodeName === "STYLE" || p.nodeName === "INPUT" || p.nodeName === "TEXTAREA") continue;
+      if (p.closest && p.closest("[data-raw]")) continue;
+      n.nodeValue = t.replace(/[0-9]/g, function(d){ return AR_DIGITS.charAt(+d); });
+    }
+  }
   function run(){
-    if (LANG !== "en" || busy) return;
+    if (LANG !== "en") { arabicDigits(); return; }
+    if (busy) return;
     busy = true;
     try { translateDom(); } finally { setTimeout(function(){ busy = false; }, 0); }
   }
@@ -1052,8 +1068,24 @@ DEMO = r"""<!doctype html>
     }
   }
   var busy = false, timer = null;
+  // Arabic counts in Arabic-Indic digits. Amounts go through the formatter with the Arabic locale,
+  // but a counter like the sync badge is written straight into the page, so it stayed Western.
+  // Text marked data-raw is left alone: the collector codes are typed by hand, so they stay Latin.
+  var AR_DIGITS = "٠١٢٣٤٥٦٧٨٩";
+  function arabicDigits(){
+    if (LANG !== "ar" || !document.body) return;
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())){
+      var p = n.parentNode, t = n.nodeValue;
+      if (!t || !/[0-9]/.test(t) || !p) continue;
+      if (p.nodeName === "SCRIPT" || p.nodeName === "STYLE" || p.nodeName === "INPUT" || p.nodeName === "TEXTAREA") continue;
+      if (p.closest && p.closest("[data-raw]")) continue;
+      n.nodeValue = t.replace(/[0-9]/g, function(d){ return AR_DIGITS.charAt(+d); });
+    }
+  }
   function run(){
-    if (LANG !== "en" || busy) return;
+    if (LANG !== "en") { arabicDigits(); return; }
+    if (busy) return;
     busy = true;
     try { translateDom(); } finally { setTimeout(function(){ busy = false; }, 0); }
   }
