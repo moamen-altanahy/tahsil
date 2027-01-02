@@ -75,3 +75,16 @@ def test_the_page_leaves_no_script_errors(page):
     page.goto("/", wait_until="load")
     page.wait_for_selector("h1", state="visible", timeout=20000)
     assert page.failures == [], "\n".join(page.failures)
+
+def test_the_badge_never_claims_success_over_a_pending_section(page):
+    """A green badge above a Pending row is the lie the standard exists to prevent."""
+    page.goto("/status", wait_until="networkidle")
+    page.wait_for_selector("#sections section", timeout=20000)
+    page.wait_for_timeout(1500)
+    pending = page.locator("#sections section.pending").count()
+    badge = page.inner_text("#overall").strip()
+    if pending:
+        assert "All checks passing" not in badge, f"{pending} pending sections under badge {badge!r}"
+        assert "pending" in badge.lower(), badge
+    else:
+        assert badge in ("All checks passing", "Degraded"), badge
