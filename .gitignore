@@ -13,3 +13,4 @@ integration.log
 junit.xml
 load-results.json
 tahsil.db
+ui/node_modules/
